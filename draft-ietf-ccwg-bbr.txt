@@ -5,9 +5,9 @@
 CCWG                                                    N. Cardwell, Ed.
 Internet-Draft                                             I. Swett, Ed.
 Intended status: Experimental                                     Google
-Expires: 27 May 2027                                      J. Beshay, Ed.
+Expires: 3 June 2027                                      J. Beshay, Ed.
                                                                     Meta
-                                                        23 November 2026
+                                                        30 November 2026
 
 
                          BBR Congestion Control
@@ -57,7 +57,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 27 May 2027.
+   This Internet-Draft will expire on 3 June 2027.
 
 Copyright Notice
 
@@ -176,18 +176,19 @@ Table of Contents
             Aggregation
      A.13. Achieving Expected Cruise Bandwidth on a Link With
             Aggregation
-     A.14. Correctly Managing Sub-Packet BDPs
-     A.15. Increasing Bandwidth 10x and Ensuring Full Bandwidth is
+     A.14. Restarting From Idle on a Link With Aggregation
+     A.15. Correctly Managing Sub-Packet BDPs
+     A.16. Increasing Bandwidth 10x and Ensuring Full Bandwidth is
             Reached
-     A.16. Decreasing Bandwidth 10x and Ensuring Max Bandwidth Adapts
+     A.17. Decreasing Bandwidth 10x and Ensuring Max Bandwidth Adapts
             Down
-     A.17. Handling Token Bucket Policers
-     A.18. Handling Spurious Fast Recovery
-     A.19. Handling Spurious RTO Recovery
-     A.20. Entering and Exiting PROBE_RTT During STARTUP
-     A.21. Handling Loss During PROBE_UP After inflight_longterm is
+     A.18. Handling Token Bucket Policers
+     A.19. Handling Spurious Fast Recovery
+     A.20. Handling Spurious RTO Recovery
+     A.21. Entering and Exiting PROBE_RTT During STARTUP
+     A.22. Handling Loss During PROBE_UP After inflight_longterm is
             Set
-     A.22. Handling Application-Limited Sending During PROBE_REFILL
+     A.23. Handling Application-Limited Sending During PROBE_REFILL
    Authors' Addresses
 
 1.  Introduction
@@ -4354,7 +4355,24 @@ A.13.  Achieving Expected Cruise Bandwidth on a Link With Aggregation
        the connection from stalling during inter-ACK silences and
        maintaining full utilization.
 
-A.14.  Correctly Managing Sub-Packet BDPs
+A.14.  Restarting From Idle on a Link With Aggregation
+
+   1.  Wait until the connection transitions to PROBE_BW.
+
+   2.  Simulate ACK aggregation on the path such that ACKs for more than
+       one BDP of data arrive in a single burst.
+
+   3.  Make the sender application-limited, sending flights smaller than
+       C.cwnd, separated by idle periods in which C.inflight drops to 0.
+
+   4.  Verify that on each restart HandleRestartFromIdle() sets
+       BBR.extra_acked_interval_start to Now() and sets
+       BBR.extra_acked_delivered to 0.
+
+   5.  Verify that BBR.extra_acked does not grow from one flight to the
+       next.
+
+A.15.  Correctly Managing Sub-Packet BDPs
 
    1.  Configure a bottleneck with a very low BDP (e.g., < 1 packet).
 
@@ -4367,7 +4385,7 @@ A.14.  Correctly Managing Sub-Packet BDPs
        the 4-packet cwnd allows for delayed ACKs without stalling the
        pipeline.
 
-A.15.  Increasing Bandwidth 10x and Ensuring Full Bandwidth is Reached
+A.16.  Increasing Bandwidth 10x and Ensuring Full Bandwidth is Reached
 
    1.  Wait until the connection transitions to PROBE_BW.
 
@@ -4381,7 +4399,7 @@ A.15.  Increasing Bandwidth 10x and Ensuring Full Bandwidth is Reached
    4.  Ensure the connection discovers the full 100 Mbit/s bandwidth
        within a reasonable number of round trips (O(log(BDP))).
 
-A.16.  Decreasing Bandwidth 10x and Ensuring Max Bandwidth Adapts Down
+A.17.  Decreasing Bandwidth 10x and Ensuring Max Bandwidth Adapts Down
 
    1.  Wait until the connection transitions to PROBE_BW.
 
@@ -4395,7 +4413,7 @@ A.16.  Decreasing Bandwidth 10x and Ensuring Max Bandwidth Adapts Down
        cycles, or BBR.MaxBwFilterLen), BBR.max_bw drops to the new 10
        Mbit/s limit, matching the path's delivery rate.
 
-A.17.  Handling Token Bucket Policers
+A.18.  Handling Token Bucket Policers
 
    1.  Configure the path with a token bucket policer (e.g., rate limit
        with a specific initial burst size and no additional buffering
@@ -4411,7 +4429,7 @@ A.17.  Handling Token Bucket Policers
        conforms to the token rate without excessive continuous packet
        loss.
 
-A.18.  Handling Spurious Fast Recovery
+A.19.  Handling Spurious Fast Recovery
 
    1.  Introduce packet reordering on the network path that triggers a
        spurious Fast Recovery.
@@ -4432,7 +4450,7 @@ A.18.  Handling Spurious Fast Recovery
    4.  Ensure the connection seamlessly returns to its previous state
        (e.g., PROBE_UP).
 
-A.19.  Handling Spurious RTO Recovery
+A.20.  Handling Spurious RTO Recovery
 
    1.  Introduce packet reordering on the network path that triggers a
        spurious RTO Recovery.
@@ -4453,7 +4471,7 @@ A.19.  Handling Spurious RTO Recovery
    4.  Ensure the connection seamlessly returns to its previous state
        (e.g., PROBE_UP).
 
-A.20.  Entering and Exiting PROBE_RTT During STARTUP
+A.21.  Entering and Exiting PROBE_RTT During STARTUP
 
    1.  Start a flow and artificially trigger PROBE_RTT before
        BBR.full_bw_reached becomes true (e.g., by ensuring
@@ -4466,7 +4484,7 @@ A.20.  Entering and Exiting PROBE_RTT During STARTUP
        transitions back to STARTUP rather than PROBE_BW, allowing it to
        continue searching for the max bandwidth.
 
-A.21.  Handling Loss During PROBE_UP After inflight_longterm is Set
+A.22.  Handling Loss During PROBE_UP After inflight_longterm is Set
 
    1.  Ensure the connection is in PROBE_BW and has an established
        BBR.inflight_longterm.
@@ -4482,7 +4500,7 @@ A.21.  Handling Loss During PROBE_UP After inflight_longterm is Set
    5.  Verify the connection aborts PROBE_UP and immediately transitions
        to PROBE_DOWN.
 
-A.22.  Handling Application-Limited Sending During PROBE_REFILL
+A.23.  Handling Application-Limited Sending During PROBE_REFILL
 
    1.  Wait for the connection to transition to PROBE_REFILL.
 
