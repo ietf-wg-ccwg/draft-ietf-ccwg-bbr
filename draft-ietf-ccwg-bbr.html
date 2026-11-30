@@ -1741,8 +1741,12 @@ in one round trip or less. As noted in <span>[<a href="#BBRDrainPacingGain" clas
 value at or below 1 / BBRStartupCwndGain = 1 / 2 = 0.5 will theoretically
 achieve this. BBR uses the value 0.5, which has been shown to offer good
 performance when compared with other alternatives.<a href="#section-2.5-3" class="pilcrow">¶</a></p>
-<p id="section-2.5-4">BBR.PacingMarginPercent: The static discount factor of 1% used to scale BBR.bw
-to produce C.pacing_rate.<a href="#section-2.5-4" class="pilcrow">¶</a></p>
+<p id="section-2.5-4">BBR.ProbeBWDownPacingGain: A constant specifying the pacing gain value used
+in ProbeBW_DOWN (0.90).<a href="#section-2.5-4" class="pilcrow">¶</a></p>
+<p id="section-2.5-5">BBR.ProbeBWUpPacingGain: A constant specifying the pacing gain value used
+in ProbeBW_UP (1.25).<a href="#section-2.5-5" class="pilcrow">¶</a></p>
+<p id="section-2.5-6">BBR.PacingMarginPercent: The static discount factor of 1% used to scale BBR.bw
+to produce C.pacing_rate.<a href="#section-2.5-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="cwnd-state-and-parameters">
@@ -1755,6 +1759,8 @@ produce a congestion window (C.cwnd).<a href="#section-2.6-1" class="pilcrow">¶
 <p id="section-2.6-2">BBR.DefaultCwndGain: A constant specifying the minimum gain value that allows
 the sending rate to double each round (2) <span>[<a href="#BBRStartupCwndGain" class="cite xref">BBRStartupCwndGain</a>]</span>.
 Used by default in most phases for BBR.cwnd_gain.<a href="#section-2.6-2" class="pilcrow">¶</a></p>
+<p id="section-2.6-3">BBR.ProbeBWUpCwndGain: A constant specifying the cwnd gain value used
+in ProbeBW_UP (2.25).<a href="#section-2.6-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="general-algorithm-state">
@@ -3943,7 +3949,6 @@ as follows:<a href="#section-5.3.3.8.3-6" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.3.3.9-3">
 <pre>
   EnterProbeBW():
-    BBR.cwnd_gain = BBR.DefaultCwndGain
     StartProbeBW_DOWN()
 </pre><a href="#section-5.3.3.9-3" class="pilcrow">¶</a>
 </div>
@@ -3958,9 +3963,13 @@ as follows:<a href="#section-5.3.3.8.3-6" class="pilcrow">¶</a></p>
     BBR.is_bw_probe_stopping = true
     StartRound()
     BBR.state = ProbeBW_DOWN
+    BBR.pacing_gain = BBR.ProbeBWDownPacingGain
+    BBR.cwnd_gain = BBR.DefaultCwndGain
 
   StartProbeBW_CRUISE():
     BBR.state = ProbeBW_CRUISE
+    BBR.pacing_gain = 1
+    BBR.cwnd_gain = BBR.DefaultCwndGain
 
   StartProbeBW_REFILL():
     ResetShortTermModel()
@@ -3970,12 +3979,16 @@ as follows:<a href="#section-5.3.3.8.3-6" class="pilcrow">¶</a></p>
     BBR.is_bw_probe_stopping = false
     StartRound()
     BBR.state = ProbeBW_REFILL
+    BBR.pacing_gain = 1
+    BBR.cwnd_gain = BBR.DefaultCwndGain
 
   StartProbeBW_UP():
     StartRound()
     ResetFullBW()
     BBR.full_bw = RS.delivery_rate
     BBR.state = ProbeBW_UP
+    BBR.pacing_gain = BBR.ProbeBWUpPacingGain
+    BBR.cwnd_gain = BBR.ProbeBWUpCwndGain
     RaiseInflightLongtermSlope()
 </pre><a href="#section-5.3.3.9-5" class="pilcrow">¶</a>
 </div>
