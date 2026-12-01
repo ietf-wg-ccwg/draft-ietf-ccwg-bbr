@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-11-26T07:13:00.591499+00:00",
+  "timestamp": "2026-12-01T14:46:20.463812+00:00",
   "repo": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
   "labels": [
     {
@@ -10287,7 +10287,7 @@
       "labels": [],
       "body": "Fixes #130.\n\n`NoteLoss()` saves the undo state on the first loss of each round trip, so one loss recovery episode can save more than once: after `StartProbeBW_DOWN()` resets `BBR.is_loss_in_round`, or in a later round. The later save resets `BBR.undo_state` and stores parameters the episode's losses already lowered. `OnEnterRTO()` and `OnEnterFastRecovery()` can overwrite the same way when packets are marked lost before recovery is entered, or on a second RTO.\n\nThis saves once per episode, before its first loss is processed:\n\n- `SaveStateUponLoss()` returns early if `BBR.is_undo_saved` is set; the flag is reset upon exiting loss recovery.\n- `HandleLostPacket()` calls it directly; `NoteLoss()` no longer does.\n\nLinux TCP BBRv3 does the same with `loss_yet_in_recovery` in [`bbr3_skb_marked_lost()`](https://github.com/google/bbr/blob/674859761ded9f32690c7bdaf22ef585531452ed/net/ipv4/tcp_bbr3.c#L1993-L2004). I kept the calls in `OnEnterRTO()` and `OnEnterFastRecovery()`; with the guard they are harmless, and can go if you prefer the Linux shape.\n\nI could not run the draft build locally.\n",
       "createdAt": "2026-11-14T14:57:22Z",
-      "updatedAt": "2026-11-26T00:13:02Z",
+      "updatedAt": "2026-11-30T21:55:16Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "0dce70dbc0c087e47501b36a7d131a14ade019fc",
@@ -10327,6 +10327,38 @@
           "createdAt": "2026-11-25T23:09:58Z",
           "updatedAt": "2026-11-25T23:09:58Z",
           "comments": []
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABbNraNg",
+          "commit": {
+            "abbreviatedOid": "6f93706"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "Thanks for fixing this \u2014 keeping `BBR.is_undo_saved` makes sense. A few suggestions to shorten the new text:",
+          "createdAt": "2026-11-30T21:55:15Z",
+          "updatedAt": "2026-11-30T21:55:16Z",
+          "comments": [
+            {
+              "originalPosition": 45,
+              "body": "```suggestion\nBBR saves this state once per loss recovery episode, before processing the\nfirst loss, so later losses or timeouts in the same episode do not overwrite\nit. BBR.is_undo_saved tracks whether state has been saved and is cleared upon\nexiting loss recovery or handling a spurious loss\n({{handling-spurious-loss-recovery}}):\n```",
+              "createdAt": "2026-11-30T21:55:15Z",
+              "updatedAt": "2026-11-30T21:55:16Z"
+            },
+            {
+              "originalPosition": 67,
+              "body": "```suggestion\nphase to restart the bandwidth probe). Finally, BBR clears BBR.is_undo_saved\nso any subsequent loss saves fresh state (even if the transport remains in\nloss recovery):\n```",
+              "createdAt": "2026-11-30T21:55:15Z",
+              "updatedAt": "2026-11-30T21:55:16Z"
+            },
+            {
+              "originalPosition": 85,
+              "body": "```suggestion\nhad upon entering loss recovery and clears BBR.is_undo_saved:\n```",
+              "createdAt": "2026-11-30T21:55:16Z",
+              "updatedAt": "2026-11-30T21:55:16Z"
+            }
+          ]
         }
       ]
     },
@@ -10564,52 +10596,110 @@
       "id": "PR_kwDOL3MllM8AAAABRZcC3Q",
       "title": "add a \"Restarting From Idle on a Link With Aggregation\" test case in Appendix A",
       "url": "https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/pull/139",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "nealcardwell",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "PR #133 (Clear extra_acked_delivered when restarting from idle)\nindicates that it's good to have a test case for this.\n\nThis text was largely suggested by an LLM, with some light edits.\n",
       "createdAt": "2026-11-23T22:41:54Z",
-      "updatedAt": "2026-11-23T22:41:55Z",
+      "updatedAt": "2026-11-30T21:48:19Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "0dce70dbc0c087e47501b36a7d131a14ade019fc",
       "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "headRefName": "restart-from-idle-aggregation-test-case",
       "headRefOid": "01fc07a489e28f99b1b929974606de428c466e5e",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "closedAt": "2026-11-30T21:48:18Z",
+      "mergedAt": "2026-11-30T21:48:18Z",
+      "mergedBy": "ianswett",
+      "mergeCommit": {
+        "oid": "0d0b82841ac396a7c88dd8ce047aba473641818d"
+      },
       "comments": [],
-      "reviews": []
+      "reviews": [
+        {
+          "id": "PRR_kwDOL3MllM8AAAABbNhHwA",
+          "commit": {
+            "abbreviatedOid": "01fc07a"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-11-30T21:42:45Z",
+          "updatedAt": "2026-11-30T21:42:45Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABbNhf8g",
+          "commit": {
+            "abbreviatedOid": "01fc07a"
+          },
+          "author": "jbeshay",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-11-30T21:43:11Z",
+          "updatedAt": "2026-11-30T21:43:11Z",
+          "comments": []
+        }
+      ]
     },
     {
       "number": 142,
       "id": "PR_kwDOL3MllM8AAAABR-n4Gg",
       "title": "Set the ProbeBW pacing and cwnd gains in the pseudocode",
       "url": "https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/pull/142",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "jbeshay",
       "authorAssociation": "CONTRIBUTOR",
       "assignees": [],
       "labels": [],
       "body": "None of the `StartProbeBW_*()` functions set `pacing_gain` or `cwnd_gain`, so a literal implementation keeps the gains from whatever state it was in before.\n\n- Add `BBR.ProbeBWDownPacingGain` (0.90), `BBR.ProbeBWUpPacingGain` (1.25) and `BBR.ProbeBWUpCwndGain` (2.25).\n- Set both gains in each `StartProbeBW_*()` function.\n- Drop the `cwnd_gain` line from `EnterProbeBW()`, since `StartProbeBW_DOWN()` now sets it.\n\nPart of #140\n",
       "createdAt": "2026-11-26T00:13:39Z",
-      "updatedAt": "2026-11-26T00:13:40Z",
+      "updatedAt": "2026-11-30T21:54:57Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "0dce70dbc0c087e47501b36a7d131a14ade019fc",
       "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "headRefName": "jb_probebw_gains",
       "headRefOid": "f012dd9f50167d9ab072afc54f090c7a3e66a5ea",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "closedAt": "2026-11-30T21:54:52Z",
+      "mergedAt": "2026-11-30T21:54:52Z",
+      "mergedBy": "jbeshay",
+      "mergeCommit": {
+        "oid": "38766e7fcf69afa956fe0251dcd4c838c95e1399"
+      },
       "comments": [],
-      "reviews": []
+      "reviews": [
+        {
+          "id": "PRR_kwDOL3MllM8AAAABbNmlSw",
+          "commit": {
+            "abbreviatedOid": "f012dd9"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-11-30T21:49:12Z",
+          "updatedAt": "2026-11-30T21:49:12Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABbNqTTA",
+          "commit": {
+            "abbreviatedOid": "f012dd9"
+          },
+          "author": "nealcardwell",
+          "authorAssociation": "COLLABORATOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-11-30T21:53:53Z",
+          "updatedAt": "2026-11-30T21:53:53Z",
+          "comments": []
+        }
+      ]
     },
     {
       "number": 143,
@@ -10623,7 +10713,7 @@
       "labels": [],
       "body": "- Set `RS.tx_in_flight` and `RS.lost` from the newest ACKed packet in `UpdateRateSample()`, so the loss checks work on ACKs too.\n- Reset the per-ACK fields in `InitRateSample()`.\n- Pass the sample to `IsInflightTooHigh()` and `HandleInflightTooHigh()`. `HandleLostPacket()` now checks a local sample instead of overwriting the ACK's `RS`. This follows Linux.\n- `UpdateRound()`: use `RS.prior_delivered` instead of `P.delivered`.\n- `OnPacketSent()`: say that the `C.unacked` check uses the value before P is counted.\n- Say that the Beta bound is a floor, not a 0.7x cut.\n\nPart of #140\n",
       "createdAt": "2026-11-26T00:13:42Z",
-      "updatedAt": "2026-11-26T00:13:43Z",
+      "updatedAt": "2026-11-30T21:59:53Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "0dce70dbc0c087e47501b36a7d131a14ade019fc",
@@ -10635,7 +10725,28 @@
       "mergedBy": null,
       "mergeCommit": null,
       "comments": [],
-      "reviews": []
+      "reviews": [
+        {
+          "id": "PRR_kwDOL3MllM8AAAABbNvd5g",
+          "commit": {
+            "abbreviatedOid": "b90f006"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-11-30T21:59:53Z",
+          "updatedAt": "2026-11-30T21:59:53Z",
+          "comments": [
+            {
+              "originalPosition": 76,
+              "body": "Naming this rs lower-case is potentially confusing, can we rename it to something else?",
+              "createdAt": "2026-11-30T21:59:53Z",
+              "updatedAt": "2026-11-30T21:59:53Z"
+            }
+          ]
+        }
+      ]
     },
     {
       "number": 144,
