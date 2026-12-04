@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-01T14:46:20.463812+00:00",
+  "timestamp": "2026-12-04T00:04:26.768826+00:00",
   "repo": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
   "labels": [
     {
@@ -10287,13 +10287,13 @@
       "labels": [],
       "body": "Fixes #130.\n\n`NoteLoss()` saves the undo state on the first loss of each round trip, so one loss recovery episode can save more than once: after `StartProbeBW_DOWN()` resets `BBR.is_loss_in_round`, or in a later round. The later save resets `BBR.undo_state` and stores parameters the episode's losses already lowered. `OnEnterRTO()` and `OnEnterFastRecovery()` can overwrite the same way when packets are marked lost before recovery is entered, or on a second RTO.\n\nThis saves once per episode, before its first loss is processed:\n\n- `SaveStateUponLoss()` returns early if `BBR.is_undo_saved` is set; the flag is reset upon exiting loss recovery.\n- `HandleLostPacket()` calls it directly; `NoteLoss()` no longer does.\n\nLinux TCP BBRv3 does the same with `loss_yet_in_recovery` in [`bbr3_skb_marked_lost()`](https://github.com/google/bbr/blob/674859761ded9f32690c7bdaf22ef585531452ed/net/ipv4/tcp_bbr3.c#L1993-L2004). I kept the calls in `OnEnterRTO()` and `OnEnterFastRecovery()`; with the guard they are harmless, and can go if you prefer the Linux shape.\n\nI could not run the draft build locally.\n",
       "createdAt": "2026-11-14T14:57:22Z",
-      "updatedAt": "2026-11-30T21:55:16Z",
+      "updatedAt": "2026-12-02T03:26:43Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
-      "baseRefOid": "0dce70dbc0c087e47501b36a7d131a14ade019fc",
+      "baseRefOid": "38766e7fcf69afa956fe0251dcd4c838c95e1399",
       "headRepository": "adios-404/draft-ietf-ccwg-bbr",
       "headRefName": "save-undo-state-once-per-episode",
-      "headRefOid": "6f937067a07b14a54001eb1d507cdcbcc448c479",
+      "headRefOid": "bfe7460346fac088db6f35fbb8daf7cc2fd11f2d",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
@@ -10312,6 +10312,13 @@
           "body": "Agreed, thanks. I've added it: `HandleSpuriousLossDetection()` now ends with `BBR.is_undo_saved = false`, and the text of both sections says so.\n\nAfter an undo, the next loss saves the state again, whether or not the transport has left recovery. Nothing changes for TCP, where the undo already ends recovery and the flag is cleared there.\n",
           "createdAt": "2026-11-18T10:14:44Z",
           "updatedAt": "2026-11-18T10:14:44Z"
+        },
+        {
+          "author": "adios-404",
+          "authorAssociation": "CONTRIBUTOR",
+          "body": "Thanks, that reads much better. Applied all three.\n",
+          "createdAt": "2026-12-02T03:26:42Z",
+          "updatedAt": "2026-12-02T03:26:42Z"
         }
       ],
       "reviews": [
