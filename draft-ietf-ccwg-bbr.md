@@ -3531,12 +3531,12 @@ ACK by executing the SetPacingRate() step as follows:
 
 ~~~~
   SetPacingRateWithGain(pacing_gain):
-    rate = pacing_gain * BBR.bw * (100 - BBR.PacingMarginPercent) / 100
+    rate = pacing_gain * bw * (100 - BBR.PacingMarginPercent) / 100
     if (BBR.full_bw_reached || rate > C.pacing_rate)
       C.pacing_rate = rate
 
   SetPacingRate():
-    SetPacingRateWithGain(BBR.pacing_gain)
+    SetPacingRateWithGain(C.pacing_gain)
 ~~~~
 
 To help drive the network toward lower queues and low latency while maintaining
