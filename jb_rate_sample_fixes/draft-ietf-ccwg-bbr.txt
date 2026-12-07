@@ -1261,8 +1261,7 @@ Table of Contents
    samples.
 
    When the sender transmits a packet P, it executes the following
-   steps.  The C.unacked check uses the value before P is counted, while
-   P.tx_in_flight includes P:
+   steps:
 
      OnPacketSent(Packet P):
        if (C.unacked == 0)  /* not counting P */

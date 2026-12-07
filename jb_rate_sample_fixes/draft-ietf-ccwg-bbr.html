@@ -2647,9 +2647,7 @@ because C.inflight is an estimate based on loss detection heuristics.
 It is important to avoid having spurious loss detection episodes cause
 a spuriously small time interval, causing spuriously high
 delivery rate samples.<a href="#section-4.1.2.2-3" class="pilcrow">¶</a></p>
-<p id="section-4.1.2.2-4">When the sender transmits a packet P, it executes the following steps.
-The C.unacked check uses the value before P is counted, while P.tx_in_flight
-includes P:<a href="#section-4.1.2.2-4" class="pilcrow">¶</a></p>
+<p id="section-4.1.2.2-4">When the sender transmits a packet P, it executes the following steps:<a href="#section-4.1.2.2-4" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-4.1.2.2-5">
 <pre>
   OnPacketSent(Packet P):
