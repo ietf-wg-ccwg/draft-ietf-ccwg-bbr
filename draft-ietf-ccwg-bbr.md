@@ -1856,6 +1856,15 @@ forms, but the BBR.cwnd_gain bounds any queue to (BBR.cwnd_gain - 1) \* estimate
 which is approximately (2 - 1) \* estimated_BDP = estimated_BDP.
 The immediately following Drain state is designed to quickly drain that queue.
 
+In the first few round trips of Startup, the growth is less smooth. The early
+flights are shorter than a round trip, so BBR.max_bw grows slowly at first,
+and BBR.extra_acked provides much of the growth in C.cwnd (see
+{{bbrextraacked}}). Once packets are spread over the full round trip, the
+sending rate starts doubling each round. A larger C.InitialCwnd lets the
+flights cover the full round trip sooner. For example, {{BBRStartupPacingGain}}
+shows Startup with a C.InitialCwnd of 32 packets growing faster than slow start
+with 10 packets. The choice of C.InitialCwnd is up to the transport protocol.
+
 During Startup, BBR estimates whether the pipe is full using two estimators.
 The first looks for a plateau in the BBR.max_bw estimate. The second looks
 for packet loss. The following subsections discuss these estimators.
@@ -3107,6 +3116,14 @@ The BBR.extra_acked thus reflects the recently-measured magnitude of data
 and ACK aggregation effects such as batching and slotting at shared-medium
 L2 hops (wifi, cellular, DOCSIS), as well as end-host offload mechanisms
 (TSO, GSO, LRO, GRO), and end host or middlebox ACK decimation/thinning.
+
+BBR.extra_acked also matters whenever packets are not spread over the full
+round trip, even on paths without aggregation. For example, in the first few
+round trips of Startup, or when restarting from idle, the sender sends flights
+that are shorter than a round trip. Delivery rate samples then include the idle
+time between flights, so BBR.bw underestimates the sending rate, and ACKs
+arrive faster than BBR.bw. BBR.extra_acked measures this difference and adds it
+to C.cwnd, so the sender is not limited by C.cwnd while BBR.bw catches up.
 
 Note that when the sender has requested reduced ACK frequency (see
 {{impact-of-changing-ack-frequency}}), the resulting infrequent ACKs can
