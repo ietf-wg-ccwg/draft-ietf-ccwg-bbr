@@ -3165,24 +3165,25 @@ reduces BBR.inflight_longterm:
 
 ~~~~
   /* Do loss signals suggest C.inflight was too high? */
-  IsInflightTooHigh(rs):
-    return ((rs.lost > rs.tx_in_flight * BBR.LossThresh) ||
-            (rs.lost > 0 && !C.has_selective_acks))
+  IsInflightTooHigh(rate_sample):
+    return ((rate_sample.lost >
+               rate_sample.tx_in_flight * BBR.LossThresh) ||
+            (rate_sample.lost > 0 && !C.has_selective_acks))
 
-  HandleInflightTooHigh(rs):
+  HandleInflightTooHigh(rate_sample):
     BBR.prev_probe_too_high = true
     BBR.check_probe_loss = false  /* only react once per bw probe */
-    if (!rs.is_app_limited)
-      BBR.inflight_longterm = max(rs.tx_in_flight,
-                            TargetInflight() * BBR.Beta)
+    if (!rate_sample.is_app_limited)
+      BBR.inflight_longterm = max(rate_sample.tx_in_flight,
+                                  TargetInflight() * BBR.Beta)
     if (BBR.state == ProbeBW_UP)
       BBR.undo_state = ProbeBW_UP
       StartProbeBW_DOWN()
 ~~~~
 
-Here rs is the rate sample being checked: either the RS of the ACK being
-processed, or a sample built from a lost packet in HandleLostPacket().
-rs.tx_in_flight is the C.inflight value when that packet was sent. The
+Here rate_sample is either the RS of the ACK being processed, or a sample built
+from a lost packet in HandleLostPacket(). Its tx_in_flight is the C.inflight
+value when that packet was sent. The
 BBR.Beta (0.7x) floor keeps BBR.inflight_longterm at no less than 0.7 times the
 target inflight (the estimated BDP, or C.cwnd if lower), so BBR does not react
 more dramatically than CUBIC's 0.7x multiplicative decrease factor.
@@ -3238,24 +3239,24 @@ In pseudocode:
     if (!BBR.check_probe_loss)
       return /* not a packet sent while probing bandwidth */
     /* Build a sample for P, without touching the ACK's RS: */
-    rs.tx_in_flight = P.tx_in_flight /* C.inflight at transmit */
-    rs.lost = C.lost - P.lost /* data lost since transmit */
-    rs.is_app_limited = P.is_app_limited
-    if (IsInflightTooHigh(rs))
-      rs.tx_in_flight = InflightAtLoss(rs, P)
-      HandleInflightTooHigh(rs)
+    rate_sample.tx_in_flight = P.tx_in_flight /* C.inflight at transmit */
+    rate_sample.lost = C.lost - P.lost /* data lost since transmit */
+    rate_sample.is_app_limited = P.is_app_limited
+    if (IsInflightTooHigh(rate_sample))
+      rate_sample.tx_in_flight = InflightAtLoss(rate_sample, P)
+      HandleInflightTooHigh(rate_sample)
 
   /* At what prefix of "packet" P did losses exceed BBR.LossThresh?
      We perform this computation because P may be an offload burst
      containing many packets, and it's important to estimate which
      fraction of that burst fits safely in the network path.
    */
-  InflightAtLoss(rs, Packet P):
+  InflightAtLoss(rate_sample, Packet P):
     size = P.size
     /* What was in flight before this packet? */
-    inflight_prev = rs.tx_in_flight - size
+    inflight_prev = rate_sample.tx_in_flight - size
     /* What was lost before this packet? */
-    lost_prev = rs.lost - size
+    lost_prev = rate_sample.lost - size
     lost_prefix = (BBR.LossThresh * inflight_prev - lost_prev) /
                   (1 - BBR.LossThresh)
     /* At what C.inflight value did losses cross BBR.LossThresh? */
