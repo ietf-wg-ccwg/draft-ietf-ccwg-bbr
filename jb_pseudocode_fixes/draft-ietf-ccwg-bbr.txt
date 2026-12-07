@@ -5,9 +5,9 @@
 CCWG                                                    N. Cardwell, Ed.
 Internet-Draft                                             I. Swett, Ed.
 Intended status: Experimental                                     Google
-Expires: 30 May 2027                                      J. Beshay, Ed.
+Expires: 10 June 2027                                     J. Beshay, Ed.
                                                                     Meta
-                                                        26 November 2026
+                                                         7 December 2026
 
 
                          BBR Congestion Control
@@ -57,7 +57,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 30 May 2027.
+   This Internet-Draft will expire on 10 June 2027.
 
 Copyright Notice
 
@@ -3051,8 +3051,8 @@ Table of Contents
    Furthermore, QUIC receivers might acknowledge packets less often than
    [RFC9000], Section 13.2, such as when using the ACK-FREQUENCY
    ([I-D.draft-ietf-quic-ack-frequency]) extension.  The offload budget
-   can be increased by min(Ack-Eliciting Threshold * C.SMSS, Requested
-   Max Ack Delay * BBR.max_bw) to account for delayed acknowledgements.
+   can be increased by min(Ack-Eliciting Threshold, Requested Max Ack
+   Delay * BBR.max_bw) to account for delayed acknowledgements.
 
 5.5.9.  BBR.extra_acked
 
@@ -3490,13 +3490,13 @@ ProbeRTT       | decel  | 1.0    | 0.5  | bw_shortterm | 0.85*inflight_longterm
    application-limited bandwidth samples.  BBR updates the pacing rate
    on each ACK by executing the SetPacingRate() step as follows:
 
-   SetPacingRateWithGain(pacing_gain):
-     rate = pacing_gain * BBR.bw * (100 - BBR.PacingMarginPercent) / 100
-     if (BBR.full_bw_reached || rate > C.pacing_rate)
-       C.pacing_rate = rate
+     SetPacingRateWithGain(pacing_gain):
+       rate = pacing_gain * bw * (100 - BBR.PacingMarginPercent) / 100
+       if (BBR.full_bw_reached || rate > C.pacing_rate)
+         C.pacing_rate = rate
 
-   SetPacingRate():
-     SetPacingRateWithGain(BBR.pacing_gain)
+     SetPacingRate():
+       SetPacingRateWithGain(C.pacing_gain)
 
    To help drive the network toward lower queues and low latency while
    maintaining high utilization, the BBR.PacingMarginPercent constant of
