@@ -1273,9 +1273,7 @@ It is important to avoid having spurious loss detection episodes cause
 a spuriously small time interval, causing spuriously high
 delivery rate samples.
 
-When the sender transmits a packet P, it executes the following steps.
-The C.unacked check uses the value before P is counted, while P.tx_in_flight
-includes P:
+When the sender transmits a packet P, it executes the following steps:
 
 ~~~~
   OnPacketSent(Packet P):
