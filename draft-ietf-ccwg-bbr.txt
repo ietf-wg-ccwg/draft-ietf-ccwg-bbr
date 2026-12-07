@@ -5,9 +5,9 @@
 CCWG                                                    N. Cardwell, Ed.
 Internet-Draft                                             I. Swett, Ed.
 Intended status: Experimental                                     Google
-Expires: 3 June 2027                                      J. Beshay, Ed.
+Expires: 10 June 2027                                     J. Beshay, Ed.
                                                                     Meta
-                                                        30 November 2026
+                                                         7 December 2026
 
 
                          BBR Congestion Control
@@ -57,7 +57,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 3 June 2027.
+   This Internet-Draft will expire on 10 June 2027.
 
 Copyright Notice
 
@@ -661,6 +661,9 @@ Table of Contents
    BBR.undo_inflight_longterm: the value of BBR.inflight_longterm saved
    at the start of loss recovery, to later restore if the loss recovery
    is detected to be spurious.
+
+   BBR.is_undo_saved: A boolean tracking whether BBR has already saved
+   the state above for the current loss recovery episode.
 
 2.16.  ProbeRTT and min_rtt Parameters and State
 
@@ -1727,6 +1730,7 @@ Table of Contents
        BBR.undo_bw_shortterm = 0
        BBR.undo_inflight_shortterm = 0
        BBR.undo_inflight_longterm = 0
+       BBR.is_undo_saved = false
        BBR.idle_restart = false
        BBR.extra_acked_interval_start = Now()
        BBR.extra_acked_delivered = 0
@@ -3204,11 +3208,11 @@ Table of Contents
      NoteLoss()
        if (!BBR.is_loss_in_round)   /* first loss in this round trip? */
          BBR.loss_round_delivered = C.delivered
-         SaveStateUponLoss()
        BBR.is_loss_in_round = true
        BBR.loss_events_in_round++
 
      HandleLostPacket(Packet P):
+       SaveStateUponLoss()  /* before this loss changes any state */
        NoteLoss()
        if (!BBR.check_probe_loss)
          return /* not a packet sent while probing bandwidth */
@@ -3353,10 +3357,19 @@ inflight_shortterm = max( inflight_latest, BBR.Beta * BBR.inflight_shortterm )
    information about its current state.  It saves the current congestion
    window, the short-term and long-term model parameters, and
    initializes the undo state to indicate no state restoration is yet
-   needed:
+   needed.
+
+   BBR saves this state once per loss recovery episode, before
+   processing the first loss, so later losses or timeouts in the same
+   episode do not overwrite it.  BBR.is_undo_saved tracks whether state
+   has been saved and is cleared upon exiting loss recovery or handling
+   a spurious loss (Section 5.5.11.2):
 
      /* Save state in case a loss episode is later declared spurious */
      SaveStateUponLoss():
+       if (BBR.is_undo_saved)
+         return  /* already saved for this loss recovery episode */
+       BBR.is_undo_saved = true
        SaveCwnd()
        BBR.undo_state              = None
        BBR.undo_bw_shortterm       = BBR.bw_shortterm
@@ -3375,7 +3388,9 @@ inflight_shortterm = max( inflight_latest, BBR.Beta * BBR.inflight_shortterm )
    ProbeBW_UP due to the loss recovery episode, and the connection is
    not currently in ProbeRTT, BBR returns to the state it was in before
    the loss recovery episode (returning to Startup, or returning to
-   ProbeBW by starting a refill phase to restart the bandwidth probe):
+   ProbeBW by starting a refill phase to restart the bandwidth probe).
+   Finally, BBR clears BBR.is_undo_saved so any subsequent loss saves
+   fresh state (even if the transport remains in loss recovery):
 
      /* Handle a declaration of a spurious loss episode */
      HandleSpuriousLossDetection():
@@ -3400,6 +3415,7 @@ inflight_shortterm = max( inflight_latest, BBR.Beta * BBR.inflight_shortterm )
          if (BBR.state != ProbeRTT)
            StartProbeBW_REFILL()
        BBR.undo_state = None
+       BBR.is_undo_saved = false
 
 5.6.  Updating Control Parameters
 
@@ -3675,9 +3691,11 @@ ProbeRTT       | decel  | 1.0    | 0.5  | bw_shortterm | 0.85*inflight_longterm
 
    Upon exiting loss recovery (RTO recovery or Fast Recovery), either by
    repairing all losses or undoing recovery, BBR restores the best-known
-   cwnd value we had upon entering loss recovery:
+   cwnd value we had upon entering loss recovery and clears
+   BBR.is_undo_saved:
 
      RestoreCwnd()
+     BBR.is_undo_saved = false
 
    Note that exiting loss recovery happens during ACK processing, and at
    the end of ACK processing BoundCwndForModel() will bound the cwnd
