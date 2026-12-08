@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-04T00:04:26.768826+00:00",
+  "timestamp": "2026-12-08T10:06:21.820509+00:00",
   "repo": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
   "labels": [
     {
@@ -1542,15 +1542,15 @@
       "id": "I_kwDOL3MllM8AAAABfPCc6g",
       "title": "NoteLoss() re-saves the undo state in the middle of a loss recovery episode",
       "url": "https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/issues/130",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "adios-404",
-      "authorAssociation": "NONE",
+      "authorAssociation": "CONTRIBUTOR",
       "assignees": [],
       "labels": [],
       "body": "In the editor's copy and in -07, `NoteLoss()` calls `SaveStateUponLoss()` on the first loss of each round, and `SaveStateUponLoss()` sets `BBR.undo_state = None`. That loses the undo information in the middle of one loss recovery episode:\n\n1. In ProbeBW_UP, the first lost packet saves the state.\n2. A later lost packet crosses `BBR.LossThresh`. `HandleInflightTooHigh()` lowers `BBR.inflight_longterm`, sets `BBR.undo_state = ProbeBW_UP` and calls `StartProbeBW_DOWN()`, whose `ResetCongestionSignals()` clears `BBR.is_loss_in_round`.\n3. The next lost packet is a \"first loss in this round\" again. `NoteLoss()` saves again: `BBR.undo_state` is `None` and `BBR.undo_inflight_longterm` is the lowered value.\n\nIf the episode is then declared spurious, `HandleSpuriousLossDetection()` restores nothing and does not return to ProbeBW_UP, so A.18 and A.19 fail for a burst of several packets. I saw this running Appendix A against an implementation of the draft.\n\nSuggestion: save only when a loss recovery episode starts, before its first `HandleLostPacket()`, and drop the save from `NoteLoss()`.\n",
       "createdAt": "2026-11-14T14:16:39Z",
-      "updatedAt": "2026-11-14T14:16:39Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-07T21:41:46Z",
+      "closedAt": "2026-12-07T21:41:46Z",
       "comments": []
     },
     {
@@ -1597,9 +1597,17 @@
       "labels": [],
       "body": "There is inconsistency between the initial pacing rate described in the latest draft vs what implementations do.  The behavior in the draft of not reducing the pacing rate after initial ACK in cases where the initial pacing rate is calculated from the default initial RTT of \"1 msec\" diverges significantly from what implementations do, and seems too high: I think that the intent is to have the pacing rate be a constant factor above the best guess on available bandwidth.\n\nAlso, some implementations like Google QUICHE pace too slowly during the first RTT after processing of the first ACK which can result in the implementations not being able to consume the full cwnd during the 2nd RTT because the `firstAckPacingRate * minRTT` is significantly lower than initCwnd * 2 (in fact, firstAckPacingRate * minRTT == initCwnd).\n\n**Comparison table**\n\n| Implementation | Before any RTT sample | After first ACK | Can first ACK lower it? | Example: before \u2192 after (IW 12 KB, RTT 100 ms) |\n|---|---|---|---|---|\n| **Draft-07** | `2.77 \u00d7 InitialCwnd / (srtt ? srtt : 1ms)`, no margin | Pseudocode never re-initialises; `2.77 \u00d7 0.99 \u00d7 bw` applied only if higher. Prose says to use \"the initial srtt after the first non-zero RTT sample\". | No (literal reading) | 33.2 MB/s \u2192 unchanged |\n| **Linux BBRv1** | `2.885 \u00d7 0.99 \u00d7 cwnd / (srtt or 1 ms)` | **Re-init once** (`has_seen_rtt`): `2.885 \u00d7 0.99 \u00d7 cwnd / srtt`, then the bw rate if higher | Yes | ~34 MB/s \u2192 343 kB/s |\n| **Linux BBRv3** | same with 2.77 | same re-init with 2.77 | Yes | ~33 MB/s \u2192 329 kB/s |\n| **Google BBR2** | `2.885 \u00d7 cwnd / SmoothedOrInitialRtt` (initial_rtt 100 ms, IW uses 1460 B MSS) | `cwnd / MinRtt`, **gain 1.0** | Yes (or up if RTT is small) | 346 \u2192 120 kB/s |\n| **Google BBR1** | `2.885 \u00d7 IW / MinOrInitialRtt` (fallback, `pacing_rate_` = 0) | `IW / min_rtt`, gain 1.0 | Yes | 346 \u2192 120 kB/s |\n| **Cloudflare quiche** | `2.885 \u00d7 cwnd / initial_rtt` (333 ms), or `initial_pacing_rate_bytes_per_second` | `cwnd / min_rtt`, gain 1.0, capped at `initial_pacing_rate_bytes_per_second` if set | Yes, or up | 104 \u2192 120 kB/s |\n| **mvfst BBR2/BBR1** | **Unpaced** (only cwnd limits) | `max(2.885\u00b7bw\u00b7minRtt, IW)` window over minRtt/2 (startupRttFactor {1,2}), so \u2248 2 \u00d7 IW/minRtt; margin 0 | n/a | unpaced \u2192 ~240 kB/s |\n| **ngtcp2** | `2.77 \u00d7 IW / 1 ms` (the srtt branch is dead) | No re-init; `max(prev, 2.77\u00b70.99\u00b7bw)` | No | 33 MB/s \u2192 33 MB/s |\n| **picoquic** | BBR state: `2.77 \u00d7 15360 / 250 ms`; the sender is actually unpaced until the first ACK | `max(init, 2.77\u00b70.99\u00b7bw)` | No | unpaced \u2192 \u2265170 kB/s |\n| **s2n-quic** | `2.77 \u00d7 0.99 \u00d7 IW / 1 ms` | **Reset** to `2.77\u00b70.99\u00b7cwnd/srtt`, then max with the bw rate | Yes | 33 MB/s \u2192 329 kB/s |\n| **xquic** | `2.885 \u00d7 cwnd / 1 ms` (cwnd 32 \u00d7 1436) | **Reset** to `2.885\u00b7cwnd/srtt`, then max with the bw rate | Yes | 35 MB/s \u2192 346 kB/s |\n| **lsquic v1** | `2.885 \u00d7 init_cwnd / 25 ms` (init_cwnd 32 \u00d7 1460) | `init_cwnd / min_rtt`, gain 1.0 (if there is a bw sample) | Yes | 1.39 MB/s \u2192 120 kB/s |\n| **tquic** | `2.77 \u00d7 IW / initial_rtt` (333 ms) | No re-init; max with the bw rate | No | 100 \u2192 100\u2013329 kB/s |\n| **quinn** | BBR rate unused by the pacer; pacer = `1.25 \u00d7 cwnd / srtt` (333 ms) | `1.25 \u00d7 cwnd / first RTT` | n/a | 45 \u2192 150\u2013300 kB/s |\n| **msquic** | No pacing | No rate variable; allowance per send capped at cwnd/4 | n/a | \u2014 |",
       "createdAt": "2026-11-17T22:14:46Z",
-      "updatedAt": "2026-11-18T06:58:02Z",
+      "updatedAt": "2026-12-07T21:32:49Z",
       "closedAt": null,
-      "comments": []
+      "comments": [
+        {
+          "author": "nealcardwell",
+          "authorAssociation": "COLLABORATOR",
+          "body": "I've posted a proposal here: \n\nhttps://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/pull/148 : Clarify initial pacing rate and re-initialization on first RTT sample\n",
+          "createdAt": "2026-12-07T21:32:49Z",
+          "updatedAt": "2026-12-07T21:32:49Z"
+        }
+      ]
     },
     {
       "number": 137,
@@ -1631,7 +1639,7 @@
       "labels": [],
       "body": "The explanations of extra acked in the draft talk about ack aggregation, but my recent investigations suggest that even in networks with no ack aggregation extra acked does very heavy lifting towards increasing the target cwnd during early rounds of BBR startup.  Extra acked seems to be about handling of burst traffic as it is common before the network has had time to spread the packets and smooth out transmissions so that the BBR 2x pacing analysis applies.\n\nDuring early rounds of startup, packets are not fully spread out and that creates some problems.  The analysis behind BBR's pacing constant `4 * ln(2)` assumes that the pacing growth curve is smooth, but during startup the effective pacing rate increases in steps.  Implementations I'm familiar with start with a cwnd of 10 packets and use a pacer with an initial burst size of 10.\n- After 1 RTT, bw is roughly initcwnd / minRTT, pacing 2.773 * initcwnd / minRTT and cwnd = 2 * initialcwnd due to the initial target cwnd in the spec.\n- After the 2nd RTT, bw grows to `(2 * initcwnd) / (1 + 2 / 2.773)` since the 2nd flight is sent over `2 / 2.773` minRTT due to pacing.  The cwnd target from 2 * BDP is roughly 23 packets.  Extra acked adds another ~12 packets for a total target cwnd of 35-36 packets.\n- Pacing during the 3rd RTT starts at the same rate used during the 2nd RTT but eventually grows to a rate that would allow 32 packets to be sent during the RTT, but that's not fast enough to consume the full cwnd of ~35 packets.\n\nSo after 3 RTTs BBR only manages to send 30-32 packets while traditional slow start sends 40.  Wondering what adjustments could be considered to at least ensure that the ~35 packet window from 2*BDP+extra_acked is fully consumed during the 3rd RTT and ensure that BBR spreads out packets over a full RTT as soon as possible in order to slowly shift to continuous pacing increase behavior instead of the step wise increase seen during startup.",
       "createdAt": "2026-11-19T16:56:58Z",
-      "updatedAt": "2026-11-26T02:46:12Z",
+      "updatedAt": "2026-12-07T19:45:15Z",
       "closedAt": null,
       "comments": [
         {
@@ -1647,6 +1655,20 @@
           "body": "Yes, an explanation of `extra_acked` having significant impact every time packets are not spread over the full RTT would be helpful.\n\nI would have expected a much larger initial cwnd to be a controversial solution to the problem.  But yes, Neal's graphs do show that with a larger initial window BBR's startup grows significantly faster than paced and unpaced slow start.  Use of a larger window and pacing over ~half an RTT after the initial burst could help BBR converge into the mode where packets are fully spread out and pacing starts doubling each RTT while minimizing the network impact of using a larger window.\n\nBeyond that, I wonder about alternatives that help boost pacing so that it grows more than 16% near the end of the 2nd RTT.  This is also visible in Neal's graph: the slope of the blue and green lines remains relatively constant over the first 3 RTTs, it is only after packets are spread fully that the pacing rate starts to climb.  There already is `C.delivered < C.InitialCwnd` in SetCwnd that allows cwnd to grow to 2x initial, should pacing also get a boost?",
           "createdAt": "2026-11-26T02:35:29Z",
           "updatedAt": "2026-11-26T02:46:12Z"
+        },
+        {
+          "author": "jbeshay",
+          "authorAssociation": "CONTRIBUTOR",
+          "body": "I opened #147 with the two improvements I mentioned above. I couldn't add you as a reviewer on the PR, but please take a look.\n\nOn boosting the pacing rate in Startup, I'd rather not change it in the draft. A pacing boost would be a behavior change. Also, faster pacing alone could make the early flights shorter, not longer, unless cwnd grows with it. \n\nI think it's worth experimenting with though, e.g., keeping the pacing rate at least C.cwnd / min_rtt before the pipe is full. If you are interested in helping test the approach, we can look at it as a further experimental change.",
+          "createdAt": "2026-12-07T18:29:32Z",
+          "updatedAt": "2026-12-07T18:29:32Z"
+        },
+        {
+          "author": "antoniovicente",
+          "authorAssociation": "CONTRIBUTOR",
+          "body": "Text makes sense to me.",
+          "createdAt": "2026-12-07T19:45:15Z",
+          "updatedAt": "2026-12-07T19:45:15Z"
         }
       ]
     },
@@ -10280,24 +10302,26 @@
       "id": "PR_kwDOL3MllM8AAAABPKfTMg",
       "title": "Save the undo state once per loss recovery episode",
       "url": "https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/pull/131",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "adios-404",
       "authorAssociation": "CONTRIBUTOR",
       "assignees": [],
       "labels": [],
       "body": "Fixes #130.\n\n`NoteLoss()` saves the undo state on the first loss of each round trip, so one loss recovery episode can save more than once: after `StartProbeBW_DOWN()` resets `BBR.is_loss_in_round`, or in a later round. The later save resets `BBR.undo_state` and stores parameters the episode's losses already lowered. `OnEnterRTO()` and `OnEnterFastRecovery()` can overwrite the same way when packets are marked lost before recovery is entered, or on a second RTO.\n\nThis saves once per episode, before its first loss is processed:\n\n- `SaveStateUponLoss()` returns early if `BBR.is_undo_saved` is set; the flag is reset upon exiting loss recovery.\n- `HandleLostPacket()` calls it directly; `NoteLoss()` no longer does.\n\nLinux TCP BBRv3 does the same with `loss_yet_in_recovery` in [`bbr3_skb_marked_lost()`](https://github.com/google/bbr/blob/674859761ded9f32690c7bdaf22ef585531452ed/net/ipv4/tcp_bbr3.c#L1993-L2004). I kept the calls in `OnEnterRTO()` and `OnEnterFastRecovery()`; with the guard they are harmless, and can go if you prefer the Linux shape.\n\nI could not run the draft build locally.\n",
       "createdAt": "2026-11-14T14:57:22Z",
-      "updatedAt": "2026-12-02T03:26:43Z",
+      "updatedAt": "2026-12-07T21:41:45Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "38766e7fcf69afa956fe0251dcd4c838c95e1399",
       "headRepository": "adios-404/draft-ietf-ccwg-bbr",
       "headRefName": "save-undo-state-once-per-episode",
       "headRefOid": "bfe7460346fac088db6f35fbb8daf7cc2fd11f2d",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "closedAt": "2026-12-07T21:41:45Z",
+      "mergedAt": "2026-12-07T21:41:45Z",
+      "mergedBy": "nealcardwell",
+      "mergeCommit": {
+        "oid": "7040db4f5607e8e79df3adb62bcbfb3317f518a4"
+      },
       "comments": [
         {
           "author": "jbeshay",
@@ -10366,6 +10390,32 @@
               "updatedAt": "2026-11-30T21:55:16Z"
             }
           ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABc1dqVA",
+          "commit": {
+            "abbreviatedOid": "bfe7460"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-07T21:38:28Z",
+          "updatedAt": "2026-12-07T21:38:28Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABc1gLqg",
+          "commit": {
+            "abbreviatedOid": "bfe7460"
+          },
+          "author": "nealcardwell",
+          "authorAssociation": "COLLABORATOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-07T21:41:25Z",
+          "updatedAt": "2026-12-07T21:41:25Z",
+          "comments": []
         }
       ]
     },
@@ -10713,24 +10763,26 @@
       "id": "PR_kwDOL3MllM8AAAABR-n53A",
       "title": "Fix rate sample handling in the pseudocode",
       "url": "https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/pull/143",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "jbeshay",
       "authorAssociation": "CONTRIBUTOR",
       "assignees": [],
       "labels": [],
       "body": "- Set `RS.tx_in_flight` and `RS.lost` from the newest ACKed packet in `UpdateRateSample()`, so the loss checks work on ACKs too.\n- Reset the per-ACK fields in `InitRateSample()`.\n- Pass the sample to `IsInflightTooHigh()` and `HandleInflightTooHigh()`. `HandleLostPacket()` now checks a local sample instead of overwriting the ACK's `RS`. This follows Linux.\n- `UpdateRound()`: use `RS.prior_delivered` instead of `P.delivered`.\n- `OnPacketSent()`: say that the `C.unacked` check uses the value before P is counted.\n- Say that the Beta bound is a floor, not a 0.7x cut.\n\nPart of #140\n",
       "createdAt": "2026-11-26T00:13:42Z",
-      "updatedAt": "2026-11-30T21:59:53Z",
+      "updatedAt": "2026-12-07T22:01:45Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "0dce70dbc0c087e47501b36a7d131a14ade019fc",
       "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "headRefName": "jb_rate_sample_fixes",
-      "headRefOid": "b90f006cb62c28a04f9623a47d6398b9e9190b9f",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "headRefOid": "272f87b3c2fccb62373e7dc77c60a07ccdebbb81",
+      "closedAt": "2026-12-07T22:01:37Z",
+      "mergedAt": "2026-12-07T22:01:37Z",
+      "mergedBy": "jbeshay",
+      "mergeCommit": {
+        "oid": "43c3250d7b6b031a6be40b4e67b860ddf08d0d16"
+      },
       "comments": [],
       "reviews": [
         {
@@ -10752,6 +10804,118 @@
               "updatedAt": "2026-11-30T21:59:53Z"
             }
           ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABc1qhrQ",
+          "commit": {
+            "abbreviatedOid": "8f9e484"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-07T21:53:44Z",
+          "updatedAt": "2026-12-07T21:53:44Z",
+          "comments": [
+            {
+              "originalPosition": 6,
+              "body": "What's \"the value\"?",
+              "createdAt": "2026-12-07T21:53:44Z",
+              "updatedAt": "2026-12-07T21:53:44Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABc1sdZg",
+          "commit": {
+            "abbreviatedOid": "8f9e484"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-07T21:56:07Z",
+          "updatedAt": "2026-12-07T21:56:07Z",
+          "comments": [
+            {
+              "originalPosition": 7,
+              "body": "```suggestion\nWhen the sender transmits a packet P, it executes the following steps:\n```",
+              "createdAt": "2026-12-07T21:56:07Z",
+              "updatedAt": "2026-12-07T21:56:07Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABc1stPg",
+          "commit": {
+            "abbreviatedOid": "8f9e484"
+          },
+          "author": "nealcardwell",
+          "authorAssociation": "COLLABORATOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-07T21:56:25Z",
+          "updatedAt": "2026-12-07T21:56:49Z",
+          "comments": [
+            {
+              "originalPosition": 82,
+              "body": "```suggestion\n  HandleInflightTooHigh(RateSample  rate_sample):\n```",
+              "createdAt": "2026-12-07T21:56:25Z",
+              "updatedAt": "2026-12-07T21:56:49Z"
+            },
+            {
+              "originalPosition": 133,
+              "body": "```suggestion\n  InflightAtLoss(RateSample  rate_sample, Packet P):\n```",
+              "createdAt": "2026-12-07T21:56:43Z",
+              "updatedAt": "2026-12-07T21:56:49Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABc1vkmQ",
+          "commit": {
+            "abbreviatedOid": "8f9e484"
+          },
+          "author": "nealcardwell",
+          "authorAssociation": "COLLABORATOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-07T21:59:53Z",
+          "updatedAt": "2026-12-07T21:59:53Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABc1vySQ",
+          "commit": {
+            "abbreviatedOid": "8f9e484"
+          },
+          "author": "jbeshay",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-07T22:00:09Z",
+          "updatedAt": "2026-12-07T22:00:09Z",
+          "comments": [
+            {
+              "originalPosition": 82,
+              "body": "We'll do this as another PR as discussed so we make it consistent all over the draft.",
+              "createdAt": "2026-12-07T22:00:09Z",
+              "updatedAt": "2026-12-07T22:00:09Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABc1wSwg",
+          "commit": {
+            "abbreviatedOid": "272f87b"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-07T22:00:47Z",
+          "updatedAt": "2026-12-07T22:00:47Z",
+          "comments": []
         }
       ]
     },
@@ -10765,15 +10929,15 @@
       "authorAssociation": "CONTRIBUTOR",
       "assignees": [],
       "labels": [],
-      "body": "- `IsRenoCoexistenceProbeTime()`: count rounds in packets, using `min(Inflight(1.0), C.cwnd) / C.SMSS` like Linux.\n- `IsTimeToCruise()`: replace the two-argument `Inflight()` call with `QuantizationBudget(BBR.max_bw * BBR.min_rtt)`.\n- `OnEnterRTO()`: use `C.inflight + C.SMSS` instead of `C.inflight + 1`.\n- QUIC offload: multiply the ACK-eliciting threshold by `C.SMSS`.\n- Define `InLossRecovery()`.\n- `SetPacingRate()`: use `BBR.pacing_gain`, and use `BBR.bw` in `SetPacingRateWithGain()`.\n- `BBR.DrainPacingGain`: use `BBR.DefaultCwndGain` instead of the reference anchor.\n\nI left the second `SaveCwnd()` call on RTO as is. With #131 it's still needed for a second RTO in the same episode.\n\nPart of #140\n",
+      "body": "- `IsRenoCoexistenceProbeTime()`: count rounds in packets, using `min(Inflight(1.0), C.cwnd) / C.SMSS` like Linux.\n- `IsTimeToCruise()`: replace the two-argument `Inflight()` call with `QuantizationBudget(BBR.max_bw * BBR.min_rtt)`.\n- `OnEnterRTO()`: use `C.inflight + C.SMSS` instead of `C.inflight + 1`.\n- Define `InLossRecovery()`.\n- `BBR.DrainPacingGain`: use `BBR.DefaultCwndGain` instead of the reference anchor.\n\nI left the second `SaveCwnd()` call on RTO as is. With #131 it's still needed for a second RTO in the same episode.\n\nThe `SetPacingRate()` fix is now covered by #148.\n\nPart of #140\n",
       "createdAt": "2026-11-26T00:13:45Z",
-      "updatedAt": "2026-11-26T00:13:46Z",
+      "updatedAt": "2026-12-07T22:06:57Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "0dce70dbc0c087e47501b36a7d131a14ade019fc",
       "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "headRefName": "jb_pseudocode_fixes",
-      "headRefOid": "fd579832d3e4233e779f84e20a7aecff15da0a98",
+      "headRefOid": "0fbf202a54be69b5ec74d3e82ea76fab32cc00be",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
@@ -10793,7 +10957,7 @@
       "labels": [],
       "body": "Update the prose to match the pseudocode:\n\n- State diagram: list the transitions it leaves out.\n- ProbeRTT: fix text that went stale with #125.\n- max_bw filter: describe the two-slot filter, and when `cycle_count` also advances.\n- Drain and ProbeBW_DOWN exits: include the quantization budget, the DOWN \u2192 REFILL case, and \"more than 3\" rounds for Drain.\n- ProbeBW_UP: `full_bw` is seeded with the current sample, and UP allows an extra 2 SMSS.\n- Precautionary probing and probe loss: describe the loss window used by the code.\n- Loss rounds start at the first loss, and the first cut starts from `max_bw` and cwnd.\n- `max_inflight` only caps cwnd once the pipe is full.\n- Summary table: Drain isn't capped by `inflight_longterm`. 0.85x is `InflightWithHeadroom()`.\n- Small definition and wording fixes: `C.first_send_time`, `C.delivered_time`, `C.app_limited`, `full_bw_reached`, extra_acked, T_reno, idle restart, \">=\".\n\nPart of #141\n",
       "createdAt": "2026-11-26T00:13:47Z",
-      "updatedAt": "2026-11-26T00:13:48Z",
+      "updatedAt": "2026-12-07T23:15:40Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "0dce70dbc0c087e47501b36a7d131a14ade019fc",
@@ -10805,7 +10969,142 @@
       "mergedBy": null,
       "mergeCommit": null,
       "comments": [],
-      "reviews": []
+      "reviews": [
+        {
+          "id": "PRR_kwDOL3MllM8AAAABc1iyuw",
+          "commit": {
+            "abbreviatedOid": "86cbbcd"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "Thanks for catching all of these! Left a few accuracy fixes (notably `QuantizationBudget()` being a floor rather than additive outside `ProbeBW_UP`, and `ProbeBW_CRUISE -> ProbeBW_REFILL` already being in the state diagram) along with suggestions to tighten the prose so we don't grow the draft length.",
+          "createdAt": "2026-12-07T21:44:35Z",
+          "updatedAt": "2026-12-07T23:15:37Z",
+          "comments": [
+            {
+              "originalPosition": 18,
+              "body": "```suggestion\nhas fully utilized its available bandwidth. Once set, it stays true unless an\n```",
+              "createdAt": "2026-12-07T21:44:36Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 43,
+              "body": "Small accuracy nit on `C.app_limited` (`MarkConnectionAppLimited()` uses `max(C.delivered + C.inflight, 1)`, so it's `1` rather than `0` when the sum is `0`), and we can avoid repeating the reset sentence across `C.delivered_time` and `C.first_send_time`:\n\n```suggestion\nC.delivered_time: The wall clock time when C.delivered was last updated (or\nP.send_time when sent with C.unacked == 0).\n\nC.first_send_time: The send time of the packet most recently marked as\ndelivered (or P.send_time when sent with C.unacked == 0).\n\nC.app_limited: The C.delivered threshold at which the current\napplication-limited phase ends (set to max(C.delivered + C.inflight, 1)), or 0\nif not application-limited.\n```",
+              "createdAt": "2026-12-07T22:08:02Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 60,
+              "body": "`ProbeBW_CRUISE -> ProbeBW_REFILL` is already in the diagram above, so only `ProbeBW_DOWN -> ProbeBW_REFILL` is omitted. Dropping that redundancy also lets us collapse this into a short sentence (minor note: `ExitProbeRTT()` also calls `StartProbeBW_DOWN(); StartProbeBW_CRUISE()`, so it effectively exits to `ProbeBW_CRUISE`):\n\n```suggestion\nFor readability, the diagram omits direct transitions from ProbeBW_DOWN to\nProbeBW_REFILL (via IsTimeToProbeBW() or precautionary probing in\n{{bandwidth-probing-caution}}) and transitions back to Startup or\nProbeBW_REFILL when undoing a spurious loss recovery\n(HandleSpuriousLossDetection()).\n```",
+              "createdAt": "2026-12-07T22:08:03Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 71,
+              "body": "We can fold the `ProbeBW_UP` seeding note into a shorter parenthetical here (also note line 1883 above still says `(over the lifetime of the connection)` for `BBR.full_bw_reached`):\n\n```suggestion\nUpon starting a full pipe detection process (in Startup or ProbeBW_UP), BBR\nruns ResetFullBW() (and in ProbeBW_UP also seeds BBR.full_bw with\nRS.delivery_rate):\n```",
+              "createdAt": "2026-12-07T22:08:04Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 93,
+              "body": "`QuantizationBudget()` takes `max(inflight_cap, BBR.offload_budget, BBR.MinPipeCwnd)` outside `ProbeBW_UP` \u2014 it's a floor rather than \"plus\" the quantization budget. We can fix that and tighten the paragraph:\n\n```suggestion\nIn Drain, when C.inflight drops to or below Inflight(1.0) (estimated BDP,\nfloored by QuantizationBudget()), BBR estimates the bottleneck queue has\ndrained and enters ProbeBW. This normally takes at most one round trip, but if\nStartup overestimated bandwidth due to competing flows, BBR exits Drain after\nmore than 3 round trips so the max_bw filter can advance. Upon every ACK BBR\nexecutes:\n```",
+              "createdAt": "2026-12-07T22:08:05Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 109,
+              "body": "Same \"plus\" issue as in Drain: `QuantizationBudget()` is a floor (`max`), not added to BDP. Suggest tightening to:\n\n```suggestion\n* C.inflight <= Inflight(BBR.max_bw, 1.0) (estimated BDP based on BBR.max_bw,\n  floored by QuantizationBudget()), indicating the bottleneck queue has\n  drained.\n\nIf IsTimeToProbeBW() triggers earlier (see\n{{time-scale-for-bandwidth-probing-}}), BBR transitions directly to\nProbeBW_REFILL.\n```\n\n(Side note on the pre-existing pseudocode: `IsTimeToCruise()` calls `Inflight(BBR.max_bw, 1.0)` with 2 arguments, while `Inflight(gain)` only takes 1 argument and uses `BBR.bw`.)",
+              "createdAt": "2026-12-07T22:08:06Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 128,
+              "body": "Can tighten this paragraph a bit:\n\n```suggestion\nAfter ProbeBW_REFILL refills the pipe, ProbeBW_UP probes for more bandwidth\nusing BBR.pacing_gain = 1.25. It also sets BBR.cwnd_gain = 2.25 and adds\n2 \\* C.SMSS in QuantizationBudget() so C.cwnd does not prevent sending faster.\n```",
+              "createdAt": "2026-12-07T22:08:07Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 151,
+              "body": "Can shorten this intro since the two bullets right below cover Deceleration and Acceleration in detail (also note Exit Conditions item 3 around line 2218 still says \"If the previous ProbeBW_UP resulted in excess loss\"):\n\n```suggestion\nIncreasing the sending rate risks excessive queuing or packet loss. To mitigate\nthis, if the most recent bandwidth probe saw excess loss (during ProbeBW_UP or\nthe following round trip), the next ProbeBW_UP is a brief \"precautionary\" probe\nthat exits once C.inflight reaches BBR.inflight_longterm. If that succeeds\nwithout excess loss, BBR immediately returns to ProbeBW_REFILL and ProbeBW_UP\nto persist in probing.\n```",
+              "createdAt": "2026-12-07T22:08:08Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 186,
+              "body": "This now duplicates the paragraph two paragraphs below (`Before expiring the BBR.min_rtt filter and entering ProbeRTT, BBR saves BBR.probe_rtt_cwnd...`). We can merge them here and delete that duplicate paragraph:\n\n```suggestion\nCritically, when BBR.min_rtt expires, BBR saves BBR.probe_rtt_cwnd (0.5 \\*\nestimated BDP from the old BBR.min_rtt) before accepting a new, possibly higher\nsample and entering ProbeRTT. Capping C.cwnd to BBR.probe_rtt_cwnd during\nProbeRTT prevents a higher BBR.min_rtt from raising C.cwnd until flows have\ncoordinated to drain the bottleneck queue and re-measure BBR.min_rtt, avoiding\nfeedback loops of ever-increasing queues and RTTs.\n```",
+              "createdAt": "2026-12-07T22:08:09Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 205,
+              "body": "Saying \"strictly lower\" handles the equality case more concisely without breaking the flow of the rationale paragraph:\n\n```suggestion\nlow enough for long enough to drain its queue in the bottleneck. Then the\nBBR.min_rtt filter opportunistically picks up a strictly lower RTT sample,\nrefreshing BBR.min_rtt without requiring ProbeRTT. This way, flows typically\nneed only pay the throughput penalty if there are multiple bulk flows busy\n```",
+              "createdAt": "2026-12-07T22:08:10Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 245,
+              "body": "Both paragraphs repeat themselves right above the 9-line `HandleRestartFromIdle()` pseudocode \u2014 we can cut this in half:\n\n```suggestion\nWhen restarting from idle (C.inflight == 0 and C.app_limited) in ProbeBW, BBR\nleaves C.cwnd unchanged and sets C.pacing_rate with a pacing gain of 1 (BBR.bw\nless the pacing margin) to quickly return to rate balance and a full pipe.\n\nIf restarting from idle in ProbeRTT, BBR checks whether BBR.ProbeRTTDuration\nhas elapsed (without waiting for a round trip, since nothing is in flight) so\nit can restore C.cwnd before transmitting a new flight.\n```",
+              "createdAt": "2026-12-07T22:08:13Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 267,
+              "body": "If the sample is *equal* to `BBR.max_bw`, it refreshes the filter rather than indicating `BBR.max_bw` is too low:\n\n```suggestion\nmeasured delivery rate happens to be at least as large as the current BBR.max_bw\nestimate, since this shows the path can still sustain at least that rate.\n```",
+              "createdAt": "2026-12-07T22:08:14Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 279,
+              "body": "We can fold the \"no explicit counter needed\" point in here and tighten:\n\n```suggestion\navailable in Linux {{KN_FILTER}}. Since BBR.MaxBwFilterLen is 2, a simpler\noption is two slots holding the previous and current cycle maxima (BBR.max_bw\nis the larger of the two); advancing BBR.cycle_count shifts current into\nprevious and resets current to 0, so no explicit counter is needed.\n```",
+              "createdAt": "2026-12-07T22:08:15Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 296,
+              "body": "With the counter note folded into the previous section, this paragraph can be much tighter:\n\n```suggestion\nProbeBW cycles. BBR advances BBR.cycle_count one round trip after exiting\nProbeBW_UP, Drain, or ProbeRTT into ProbeBW, unless the delivery rate sample at\nthat point is application-limited (see AdaptLongTermModel()):\n```",
+              "createdAt": "2026-12-07T22:08:16Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 308,
+              "body": "Can tighten a bit:\n\n```suggestion\nof aggregation in the network path. For each ACK, BBR computes the excess ACKed\ndata beyond what BBR.bw predicted (capped at C.cwnd), taking the windowed\nmaximum over 1 round trip until BBR.full_bw_reached is true and 10 round trips\nafterward. If the\n```",
+              "createdAt": "2026-12-07T22:08:17Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 335,
+              "body": "Can replace the long chain of \"and\" clauses with two concise sentences:\n\n```suggestion\nTo find the maximum safe volume of data in flight, BBR monitors packet loss\nfrom the start of ProbeBW_UP until one round trip after the probe ends (while\nBBR.check_probe_loss is true). If loss exceeds BBR.LossThresh during this\nwindow and BBR has not yet responded to the current probe, it reacts once:\nupdating BBR.inflight_longterm if not application-limited, and exiting\nProbeBW_UP:\n```",
+              "createdAt": "2026-12-07T22:08:18Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 350,
+              "body": "Since `NoteLoss()` and `InitLowerBounds()` are right next to this paragraph, we can keep this to one sentence:\n\n```suggestion\nAt the end of each loss-triggered round trip (started on the first loss in\nNoteLoss()), BBR updates BBR.bw_shortterm and BBR.inflight_shortterm\n(initializing them from BBR.max_bw and C.cwnd via InitLowerBounds() if unset):\n```",
+              "createdAt": "2026-12-07T22:08:20Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 360,
+              "body": "Can tighten this bullet (and `BoundCwndForModel()` bounds `C.cwnd`, not `BBR.max_inflight`):\n\n```suggestion\n* Volume Cap: bounds applied to C.cwnd (0.85\\*inflight_longterm denotes\n  InflightWithHeadroom()).\n```",
+              "createdAt": "2026-12-07T22:08:21Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 388,
+              "body": "Fixes the duplicate `BBR BBR.max_inflight` typo and shortens:\n\n```suggestion\nBBR.max_inflight is the target upper bound on data in flight. Once BBR\nestimates it has filled the pipe, this bound is always enforced and dominates\nwhen not in loss recovery, ProbeRTT, or still growing C.cwnd toward it.\n```",
+              "createdAt": "2026-12-07T22:08:22Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            },
+            {
+              "originalPosition": 410,
+              "body": "The paragraph immediately after `SetCwnd()` already explains the `BBR.full_bw_reached` branching in detail, so we can shorten this intro:\n\n```suggestion\nTo adapt smoothly to path changes, once BBR estimates it has filled the pipe it\nimmediately cuts C.cwnd to BBR.max_inflight if C.cwnd exceeds it; when below\nBBR.max_inflight, BBR raises C.cwnd by at most the newly acknowledged data per\nACK.\n```",
+              "createdAt": "2026-12-07T22:08:24Z",
+              "updatedAt": "2026-12-07T23:15:37Z"
+            }
+          ]
+        }
+      ]
     },
     {
       "number": 146,
@@ -10826,6 +11125,106 @@
       "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "headRefName": "jb_appendix_fixes",
       "headRefOid": "af3f6e0f97f0c9974d8a6c210056189ec9501601",
+      "closedAt": null,
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [],
+      "reviews": []
+    },
+    {
+      "number": 147,
+      "id": "PR_kwDOL3MllM8AAAABU5p76g",
+      "title": "Explain extra_acked and initial cwnd effects in early Startup",
+      "url": "https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/pull/147",
+      "state": "OPEN",
+      "author": "jbeshay",
+      "authorAssociation": "CONTRIBUTOR",
+      "assignees": [],
+      "labels": [],
+      "body": "Antonio pointed out in #138 that extra_acked does a lot of the work in early Startup, even without ACK aggregation.\n- Explain that extra_acked matters whenever packets aren't spread over the full round trip, e.g., in early Startup or when restarting from idle.\n- Add a short note on the early Startup rounds, and that a larger initial cwnd lets flights cover the round trip sooner.\n\nCloses #138\n",
+      "createdAt": "2026-12-07T18:22:55Z",
+      "updatedAt": "2026-12-07T19:44:48Z",
+      "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
+      "baseRefName": "main",
+      "baseRefOid": "38766e7fcf69afa956fe0251dcd4c838c95e1399",
+      "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
+      "headRefName": "jb_extra_acked_startup",
+      "headRefOid": "27685cacf164f763222accad4e034d9c58101b6e",
+      "closedAt": null,
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [],
+      "reviews": [
+        {
+          "id": "PRR_kwDOL3MllM8AAAABcz2vsw",
+          "commit": {
+            "abbreviatedOid": "27685ca"
+          },
+          "author": "antoniovicente",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-07T19:44:48Z",
+          "updatedAt": "2026-12-07T19:44:48Z",
+          "comments": []
+        }
+      ]
+    },
+    {
+      "number": 148,
+      "id": "PR_kwDOL3MllM8AAAABU8Xu3A",
+      "title": "Clarify initial pacing rate and re-initialization on first RTT sample",
+      "url": "https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/pull/148",
+      "state": "OPEN",
+      "author": "nealcardwell",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "As reported in issue #136, the draft's pacing rate specification was\ninconsistent between its prose and pseudocode, left open questions for\nimplementations about pacing after the first ACK, and diverged from\nLinux TCP BBRv3:\n\n+ The prose noted that InitPacingRate() used \"the initial C.srtt after\n  the first non-zero RTT sample\", but InitPacingRate() was called only\n  in OnInit(). When OnInit() ran before any RTT sample was observed\n  (C.srtt == 0), InitPacingRate() computed C.pacing_rate from the 1ms\n  nominal default RTT, and SetPacingRateWithGain() never re-initialized\n  C.pacing_rate once the first RTT sample arrived, preventing\n  C.pacing_rate from being lowered below the 1ms-based rate until\n  BBR.full_bw_reached became true.\n\n+ InitPacingRate() omitted BBR.PacingMarginPercent, whereas\n  SetPacingRateWithGain() applied it, and used C.InitialCwnd rather than\n  C.cwnd.\n\n+ SetPacingRateWithGain() and SetPacingRate() referenced bare \"bw\" and\n  \"C.pacing_gain\" instead of BBR.bw and BBR.pacing_gain.\n\nUpdate the prose and pseudocode to match the essential behavior of Linux\nTCP BBRv3 (bbr_bw_to_pacing_rate(), bbr_init_pacing_rate_from_rtt(),\nbbr_set_pacing_rate(), and bbr_init()):\n\n+ Add BBR.has_seen_rtt (initialized to false in OnInit()) to track\n  whether BBR has seen a valid RTT sample (C.srtt > 0) for initializing\n  C.pacing_rate.\n\n+ Clarify in the C.srtt definition that C.srtt is 0 when no RTT sample\n  has been observed yet (distinct from any pre-measurement default\n  initial RTT value used for loss recovery timers, e.g., in RFC 9002).\n\n+ Introduce BwToPacingRate(bw, pacing_gain) so that both\n  InitPacingRate() and SetPacingRateWithGain() consistently apply\n  BBR.PacingMarginPercent, and update the BBR.PacingMarginPercent\n  definition accordingly.\n\n+ Update InitPacingRate() to be structured as follows: If C.srtt is\n  set (greater than 0), then use rtt = C.srtt and BBR.has_seen_rtt =\n  true. else use rtt = 1ms default otherwise. Then compute nominal_bw\n  = C.cwnd / rtt, and set C.pacing_rate via BwToPacingRate(nominal_bw,\n  BBR.StartupPacingGain).\n\n+ Update SetPacingRateWithGain() to call InitPacingRate() once upon the\n  first observed RTT sample (!BBR.has_seen_rtt && C.srtt > 0) before\n  applying the BBR.full_bw_reached || rate > C.pacing_rate check, and\n  fix the BBR.bw and BBR.pacing_gain names in the prose and pseudocode.\n\n+ Document the rationale for calibrating C.pacing_rate once on the first\n  RTT sample (lowering it when C.srtt > 1ms and raising it when\n  C.srtt < 1ms) and for scaling C.cwnd / C.srtt by BBR.StartupPacingGain\n  rather than a gain of 1.0 so Startup can utilize the growing C.cwnd\n  and double the sending rate in the next round trip.\n\nCloses #136\nLink: https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/issues/136\n",
+      "createdAt": "2026-12-07T21:29:59Z",
+      "updatedAt": "2026-12-08T00:39:36Z",
+      "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
+      "baseRefName": "main",
+      "baseRefOid": "43c3250d7b6b031a6be40b4e67b860ddf08d0d16",
+      "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
+      "headRefName": "clarify-initial-pacing",
+      "headRefOid": "1443f27f10739ff087a904df42d65557c08f0240",
+      "closedAt": null,
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [
+        {
+          "author": "nealcardwell",
+          "authorAssociation": "COLLABORATOR",
+          "body": "I pushed a more succinct second version...\n",
+          "createdAt": "2026-12-08T00:39:36Z",
+          "updatedAt": "2026-12-08T00:39:36Z"
+        }
+      ],
+      "reviews": []
+    },
+    {
+      "number": 149,
+      "id": "PR_kwDOL3MllM8AAAABU-uiXA",
+      "title": "Add parameter type annotations to all pseudocode functions",
+      "url": "https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/pull/149",
+      "state": "OPEN",
+      "author": "nealcardwell",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "Several pseudocode functions taking Packet parameters already included\nparameter type annotations (e.g., OnPacketSent(Packet P),\nUpdateRateSample(Packet P), IsNewestPacket(Packet P),\nHandleLostPacket(Packet P)), while the remaining parameterized\npseudocode functions omitted type annotations on some or all of their\nformal parameters.\n\nAdd consistent parameter type annotations to all remaining formal\nparameters in draft-ietf-ccwg-bbr.md:\n\n- HasElapsedInPhase(interval) -> HasElapsedInPhase(float interval)\n- IsInflightTooHigh(rate_sample) ->\n  IsInflightTooHigh(RateSample rate_sample)\n- HandleInflightTooHigh(rate_sample) ->\n  HandleInflightTooHigh(RateSample rate_sample)\n- InflightAtLoss(rate_sample, Packet P) ->\n  InflightAtLoss(RateSample rate_sample, Packet P)\n- SetPacingRateWithGain(pacing_gain) ->\n  SetPacingRateWithGain(float pacing_gain)\n- BDPMultiple(gain) -> BDPMultiple(float gain)\n- QuantizationBudget(inflight_cap) ->\n  QuantizationBudget(int inflight_cap)\n- Inflight(gain) -> Inflight(float gain)\n\nNo algorithmic or behavioral changes.\n",
+      "createdAt": "2026-12-08T00:44:07Z",
+      "updatedAt": "2026-12-08T00:44:08Z",
+      "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
+      "baseRefName": "main",
+      "baseRefOid": "43c3250d7b6b031a6be40b4e67b860ddf08d0d16",
+      "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
+      "headRefName": "add-param-types",
+      "headRefOid": "95b9bab758585a1bddb086fdd4951a53f4f03b43",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
