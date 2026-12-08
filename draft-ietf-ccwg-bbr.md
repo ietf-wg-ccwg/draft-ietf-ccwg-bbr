@@ -2504,7 +2504,7 @@ The ancillary logic to implement the ProbeBW state machine:
             BBR.state == ProbeBW_REFILL or
             BBR.state == ProbeBW_UP)
 
-  HasElapsedInPhase(interval):
+  HasElapsedInPhase(float interval):
     return Now() > BBR.cycle_stamp + interval
 
   /* Return a volume of data that tries to leave free
@@ -3182,12 +3182,12 @@ reduces BBR.inflight_longterm:
 
 ~~~~
   /* Do loss signals suggest C.inflight was too high? */
-  IsInflightTooHigh(rate_sample):
+  IsInflightTooHigh(RateSample rate_sample):
     return ((rate_sample.lost >
                rate_sample.tx_in_flight * BBR.LossThresh) ||
             (rate_sample.lost > 0 && !C.has_selective_acks))
 
-  HandleInflightTooHigh(rate_sample):
+  HandleInflightTooHigh(RateSample rate_sample):
     BBR.prev_probe_too_high = true
     BBR.check_probe_loss = false  /* only react once per bw probe */
     if (!rate_sample.is_app_limited)
@@ -3268,7 +3268,7 @@ In pseudocode:
      containing many packets, and it's important to estimate which
      fraction of that burst fits safely in the network path.
    */
-  InflightAtLoss(rate_sample, Packet P):
+  InflightAtLoss(RateSample rate_sample, Packet P):
     size = P.size
     /* What was in flight before this packet? */
     inflight_prev = rate_sample.tx_in_flight - size
@@ -3566,7 +3566,7 @@ seen application-limited bandwidth samples. BBR updates the pacing rate on each
 ACK by executing the SetPacingRate() step as follows:
 
 ~~~~
-  SetPacingRateWithGain(pacing_gain):
+  SetPacingRateWithGain(float pacing_gain):
     rate = pacing_gain * bw * (100 - BBR.PacingMarginPercent) / 100
     if (BBR.full_bw_reached || rate > C.pacing_rate)
       C.pacing_rate = rate
@@ -3657,13 +3657,13 @@ On each ACK, BBR calculates the BBR.max_inflight in UpdateMaxInflight()
 as follows:
 
 ~~~~
-  BDPMultiple(gain):
+  BDPMultiple(float gain):
     if (BBR.min_rtt == Infinity)
       return C.InitialCwnd /* no valid RTT samples yet */
     BBR.bdp = BBR.bw * BBR.min_rtt
     return gain * BBR.bdp
 
-  QuantizationBudget(inflight_cap)
+  QuantizationBudget(int inflight_cap)
     UpdateOffloadBudget()
     inflight_cap = max(inflight_cap, BBR.offload_budget)
     inflight_cap = max(inflight_cap, BBR.MinPipeCwnd)
@@ -3671,7 +3671,7 @@ as follows:
       inflight_cap += 2*C.SMSS
     return inflight_cap
 
-  Inflight(gain):
+  Inflight(float gain):
     inflight_cap = BDPMultiple(gain)
     return QuantizationBudget(inflight_cap)
 
