@@ -1060,7 +1060,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">Cardwell, et al.</td>
-<td class="center">Expires 10 June 2027</td>
+<td class="center">Expires 11 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1073,12 +1073,12 @@ svg {
 <dd class="internet-draft">draft-ietf-ccwg-bbr-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-07" class="published">7 December 2026</time>
+<time datetime="2026-12-08" class="published">8 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Experimental</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-10">10 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-11">11 June 2027</time></dd>
 <dt class="label-authors">Authors:</dt>
 <dd class="authors">
 <div class="author">
@@ -1147,7 +1147,7 @@ specifies version 3 of the BBR algorithm, BBRv3.<a href="#section-abstract-1" cl
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 10 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 11 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1967,6 +1967,7 @@ detected in the current round trip.<a href="#section-2.14-3" class="pilcrow">¶<
 <p id="section-2.15-2">BBR.undo_bw_shortterm: the value of BBR.bw_shortterm saved at the start of loss recovery, to later restore if the loss recovery is detected to be spurious.<a href="#section-2.15-2" class="pilcrow">¶</a></p>
 <p id="section-2.15-3">BBR.undo_inflight_shortterm: the value of BBR.inflight_shortterm saved at the start of loss recovery, to later restore if the loss recovery is detected to be spurious.<a href="#section-2.15-3" class="pilcrow">¶</a></p>
 <p id="section-2.15-4">BBR.undo_inflight_longterm: the value of BBR.inflight_longterm saved at the start of loss recovery, to later restore if the loss recovery is detected to be spurious.<a href="#section-2.15-4" class="pilcrow">¶</a></p>
+<p id="section-2.15-5">BBR.is_undo_saved: A boolean tracking whether BBR has already saved the state above for the current loss recovery episode.<a href="#section-2.15-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="probertt-and-minrtt-parameters-and-state">
@@ -2583,8 +2584,7 @@ is marked as lost.<a href="#section-4.1.2.1.1-8" class="pilcrow">¶</a></p>
 are being retransmitted.<a href="#section-4.1.2.1.1-9" class="pilcrow">¶</a></p>
 <p id="section-4.1.2.1.1-10">C.min_rtt: The minimum observed RTT over the lifetime of the connection.<a href="#section-4.1.2.1.1-10" class="pilcrow">¶</a></p>
 <p id="section-4.1.2.1.1-11">C.srtt: The smoothed RTT, an exponentially weighted moving average of the
-observed RTT samples of the connection, or 0 if no RTT sample has been
-observed yet.<a href="#section-4.1.2.1.1-11" class="pilcrow">¶</a></p>
+observed RTT samples of the connection, or 0 before any sample is observed.<a href="#section-4.1.2.1.1-11" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="per-packet-p-state">
@@ -2659,11 +2659,11 @@ because C.inflight is an estimate based on loss detection heuristics.
 It is important to avoid having spurious loss detection episodes cause
 a spuriously small time interval, causing spuriously high
 delivery rate samples.<a href="#section-4.1.2.2-3" class="pilcrow">¶</a></p>
-<p id="section-4.1.2.2-4">After each packet transmission, the sender executes the following steps:<a href="#section-4.1.2.2-4" class="pilcrow">¶</a></p>
+<p id="section-4.1.2.2-4">When the sender transmits a packet P, it executes the following steps:<a href="#section-4.1.2.2-4" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-4.1.2.2-5">
 <pre>
   OnPacketSent(Packet P):
-    if (C.unacked == 0)
+    if (C.unacked == 0)  /* not counting P */
       C.first_send_time  = C.delivered_time = P.send_time
 
     P.first_send_time = C.first_send_time
@@ -2693,6 +2693,9 @@ the per-ACK RateSample RS:<a href="#section-4.1.2.3-1" class="pilcrow">¶</a></p
     RS.prior_time    = 0
     RS.interval      = 0
     RS.delivery_rate = 0
+    RS.delivered     = 0
+    RS.tx_in_flight  = 0
+    RS.lost          = 0
 </pre><a href="#section-4.1.2.3-2" class="pilcrow">¶</a>
 </div>
 <p id="section-4.1.2.3-3">Next, for each newly acknowledged packet, the connection calls
@@ -2717,6 +2720,8 @@ information from the most recently sent packet to update the rate sample:<a href
       RS.prior_delivered  = P.delivered
       RS.prior_time       = P.delivered_time
       RS.is_app_limited   = P.is_app_limited
+      RS.tx_in_flight     = P.tx_in_flight
+      RS.lost             = C.lost - P.lost
       RS.send_elapsed     = P.send_time - P.first_send_time
       RS.ack_elapsed      = C.delivered_time - P.delivered_time
       RS.last_acked_packet_id = P.packet_id
@@ -3199,6 +3204,7 @@ steps:<a href="#section-5.2.1-1" class="pilcrow">¶</a></p>
     BBR.undo_bw_shortterm = 0
     BBR.undo_inflight_shortterm = 0
     BBR.undo_inflight_longterm = 0
+    BBR.is_undo_saved = false
     BBR.idle_restart = false
     BBR.extra_acked_interval_start = Now()
     BBR.extra_acked_delivered = 0
@@ -3455,7 +3461,7 @@ CheckStartupDone() exits Startup and enters Drain:<a href="#section-5.3.1.3-5" c
     if (BBR.loss_events_in_round &lt; BBR.StartupFullLossCnt &amp;&amp;
         C.has_selective_acks)
       return
-    if (!IsInflightTooHigh())
+    if (!IsInflightTooHigh(RS))
       return
     BBR.undo_state = Startup
     BBR.full_bw_reached = true
@@ -4118,7 +4124,7 @@ that acknowledges new data, to advance the ProbeBW state machine:<a href="#secti
         StartProbeBW_REFILL()
         return true
 
-    if (!IsInflightTooHigh())
+    if (!IsInflightTooHigh(RS))
       /* Loss rate is safe. Adjust upper bounds upward. */
       if (BBR.inflight_longterm == Infinity)
         return false /* no upper bounds to raise */
@@ -4447,13 +4453,13 @@ acknowledged as delivered:<a href="#section-5.5.1-7" class="pilcrow">¶</a></p>
     C.delivered += P.size
 </pre><a href="#section-5.5.1-8" class="pilcrow">¶</a>
 </div>
-<p id="section-5.5.1-9">Upon receiving an ACK for a given data packet, the BBR algorithm first executes
+<p id="section-5.5.1-9">On each ACK that delivers data, the BBR algorithm first executes
 the following logic to see if a round trip has elapsed, and if so, increment
 the count of such round trips elapsed:<a href="#section-5.5.1-9" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.5.1-10">
 <pre>
   UpdateRound():
-    if (P.delivered &gt;= BBR.next_round_delivered)
+    if (RS.has_data &amp;&amp; RS.prior_delivered &gt;= BBR.next_round_delivered)
       StartRound()
       BBR.round_count++
       BBR.rounds_since_probe_up++
@@ -4833,25 +4839,28 @@ reduces BBR.inflight_longterm:<a href="#section-5.5.10.2-1" class="pilcrow">¶</
 <div class="alignLeft art-text artwork" id="section-5.5.10.2-2">
 <pre>
   /* Do loss signals suggest C.inflight was too high? */
-  IsInflightTooHigh():
-    return ((RS.lost &gt; RS.tx_in_flight * BBR.LossThresh) ||
-            (RS.lost &gt; 0 &amp;&amp; !C.has_selective_acks))
+  IsInflightTooHigh(rate_sample):
+    return ((rate_sample.lost &gt;
+               rate_sample.tx_in_flight * BBR.LossThresh) ||
+            (rate_sample.lost &gt; 0 &amp;&amp; !C.has_selective_acks))
 
-  HandleInflightTooHigh():
+  HandleInflightTooHigh(rate_sample):
     BBR.prev_probe_too_high = true
     BBR.check_probe_loss = false  /* only react once per bw probe */
-    if (!RS.is_app_limited)
-      BBR.inflight_longterm = max(RS.tx_in_flight,
-                            TargetInflight() * BBR.Beta)
+    if (!rate_sample.is_app_limited)
+      BBR.inflight_longterm = max(rate_sample.tx_in_flight,
+                                  TargetInflight() * BBR.Beta)
     if (BBR.state == ProbeBW_UP)
       BBR.undo_state = ProbeBW_UP
       StartProbeBW_DOWN()
 </pre><a href="#section-5.5.10.2-2" class="pilcrow">¶</a>
 </div>
-<p id="section-5.5.10.2-3">Here RS.tx_in_flight is the C.inflight value
-when the most recently ACKed packet was sent. And the BBR.Beta (0.7x) bound
-is to try to ensure that BBR does not react more dramatically than CUBIC's
-0.7x multiplicative decrease factor.<a href="#section-5.5.10.2-3" class="pilcrow">¶</a></p>
+<p id="section-5.5.10.2-3">Here rate_sample is either the RS of the ACK being processed, or a sample built
+from a lost packet in HandleLostPacket(). Its tx_in_flight is the C.inflight
+value when that packet was sent. The
+BBR.Beta (0.7x) floor keeps BBR.inflight_longterm at no less than 0.7 times the
+target inflight (the estimated BDP, or C.cwnd if lower), so BBR does not react
+more dramatically than CUBIC's 0.7x multiplicative decrease factor.<a href="#section-5.5.10.2-3" class="pilcrow">¶</a></p>
 <p id="section-5.5.10.2-4">Some loss detection algorithms, including RACK <span>[<a href="#RFC8985" class="cite xref">RFC8985</a>]</span> or QUIC loss
 detection <span>[<a href="#RFC9002" class="cite xref">RFC9002</a>]</span>, delay loss marking to wait for potential
 reordering, so packets can be declared lost long after the loss itself
@@ -4893,32 +4902,33 @@ represents the data lost among that previous in-flight data.<a href="#section-5.
   NoteLoss()
     if (!BBR.is_loss_in_round)   /* first loss in this round trip? */
       BBR.loss_round_delivered = C.delivered
-      SaveStateUponLoss()
     BBR.is_loss_in_round = true
     BBR.loss_events_in_round++
 
   HandleLostPacket(Packet P):
+    SaveStateUponLoss()  /* before this loss changes any state */
     NoteLoss()
     if (!BBR.check_probe_loss)
       return /* not a packet sent while probing bandwidth */
-    RS.tx_in_flight = P.tx_in_flight /* C.inflight at transmit */
-    RS.lost = C.lost - P.lost /* data lost since transmit */
-    RS.is_app_limited = P.is_app_limited
-    if (IsInflightTooHigh())
-      RS.tx_in_flight = InflightAtLoss(P)
-      HandleInflightTooHigh()
+    /* Build a sample for P, without touching the ACK's RS: */
+    rate_sample.tx_in_flight = P.tx_in_flight /* C.inflight at transmit */
+    rate_sample.lost = C.lost - P.lost /* data lost since transmit */
+    rate_sample.is_app_limited = P.is_app_limited
+    if (IsInflightTooHigh(rate_sample))
+      rate_sample.tx_in_flight = InflightAtLoss(rate_sample, P)
+      HandleInflightTooHigh(rate_sample)
 
   /* At what prefix of "packet" P did losses exceed BBR.LossThresh?
      We perform this computation because P may be an offload burst
      containing many packets, and it's important to estimate which
      fraction of that burst fits safely in the network path.
    */
-  InflightAtLoss(Packet P):
+  InflightAtLoss(rate_sample, Packet P):
     size = P.size
     /* What was in flight before this packet? */
-    inflight_prev = RS.tx_in_flight - size
+    inflight_prev = rate_sample.tx_in_flight - size
     /* What was lost before this packet? */
-    lost_prev = RS.lost - size
+    lost_prev = rate_sample.lost - size
     lost_prefix = (BBR.LossThresh * inflight_prev - lost_prev) /
                   (1 - BBR.LossThresh)
     /* At what C.inflight value did losses cross BBR.LossThresh? */
@@ -5050,17 +5060,25 @@ later be declared spurious (including possibly fast recovery or RTO recovery,
 depending on the transport protocol), BBR saves information about its current
 state. It saves the current congestion window, the short-term and long-term
 model parameters, and initializes the undo state to indicate no state restoration
-is yet needed:<a href="#section-5.5.11.1-1" class="pilcrow">¶</a></p>
-<div class="alignLeft art-text artwork" id="section-5.5.11.1-2">
+is yet needed.<a href="#section-5.5.11.1-1" class="pilcrow">¶</a></p>
+<p id="section-5.5.11.1-2">BBR saves this state once per loss recovery episode, before processing the
+first loss, so later losses or timeouts in the same episode do not overwrite
+it. BBR.is_undo_saved tracks whether state has been saved and is cleared upon
+exiting loss recovery or handling a spurious loss
+(<a href="#handling-spurious-loss-recovery" class="auto internal xref">Section 5.5.11.2</a>):<a href="#section-5.5.11.1-2" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-5.5.11.1-3">
 <pre>
   /* Save state in case a loss episode is later declared spurious */
   SaveStateUponLoss():
+    if (BBR.is_undo_saved)
+      return  /* already saved for this loss recovery episode */
+    BBR.is_undo_saved = true
     SaveCwnd()
     BBR.undo_state              = None
     BBR.undo_bw_shortterm       = BBR.bw_shortterm
     BBR.undo_inflight_shortterm = BBR.inflight_shortterm
     BBR.undo_inflight_longterm  = BBR.inflight_longterm
-</pre><a href="#section-5.5.11.1-2" class="pilcrow">¶</a>
+</pre><a href="#section-5.5.11.1-3" class="pilcrow">¶</a>
 </div>
 </section>
 </div>
@@ -5078,7 +5096,9 @@ saved before the loss episode.<a href="#section-5.5.11.2-1" class="pilcrow">¶</
 due to the loss recovery episode, and the connection is not currently in
 ProbeRTT, BBR returns to the state it was in before the loss recovery
 episode (returning to Startup, or returning to ProbeBW by starting a refill
-phase to restart the bandwidth probe):<a href="#section-5.5.11.2-2" class="pilcrow">¶</a></p>
+phase to restart the bandwidth probe). Finally, BBR clears BBR.is_undo_saved
+so any subsequent loss saves fresh state (even if the transport remains in
+loss recovery):<a href="#section-5.5.11.2-2" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.5.11.2-3">
 <pre>
   /* Handle a declaration of a spurious loss episode */
@@ -5104,6 +5124,7 @@ phase to restart the bandwidth probe):<a href="#section-5.5.11.2-2" class="pilcr
       if (BBR.state != ProbeRTT)
         StartProbeBW_REFILL()
     BBR.undo_state = None
+    BBR.is_undo_saved = false
 </pre><a href="#section-5.5.11.2-3" class="pilcrow">¶</a>
 </div>
 </section>
@@ -5205,35 +5226,28 @@ of the most recent packet size and the current pacing rate, as follows:<a href="
   C.next_send_time = C.next_send_time + pacing_delay
 </pre><a href="#section-5.6.2-3" class="pilcrow">¶</a>
 </div>
-<p id="section-5.6.2-4">To adapt to the bottleneck, in general BBR sets C.pacing_rate to be
-proportional to BBR.bw, with a dynamic gain, or scaling factor of
-proportionality, called BBR.pacing_gain. To help drive the network toward lower
-queues and low latency while maintaining high utilization, the
-BBR.PacingMarginPercent constant of 1 aims to cause BBR to pace at 1% below
-BBR.bw, on average. BBR converts a bandwidth and pacing gain into a pacing rate
-as follows:<a href="#section-5.6.2-4" class="pilcrow">¶</a></p>
+<p id="section-5.6.2-4">To adapt to the bottleneck, BBR generally sets C.pacing_rate proportional to
+BBR.bw, scaled by a dynamic gain, BBR.pacing_gain. To drive toward lower queues
+and latency while maintaining high utilization, BBR discounts rates by
+BBR.PacingMarginPercent (1), aiming to pace 1% below BBR.bw on average. BBR
+converts a bandwidth and pacing gain into a pacing rate as follows:<a href="#section-5.6.2-4" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.6.2-5">
 <pre>
   BwToPacingRate(bw, pacing_gain):
     return pacing_gain * bw * (100 - BBR.PacingMarginPercent) / 100
 </pre><a href="#section-5.6.2-5" class="pilcrow">¶</a>
 </div>
-<p id="section-5.6.2-6">When a BBR flow starts, it has no BBR.bw estimate (BBR.bw is 0). So in
-OnInit(), BBR calls InitPacingRate() to set an initial pacing rate based on
-C.cwnd (which at connection initialization is the transport sender
-implementation's initial congestion window, C.InitialCwnd, e.g., from
-<span>[<a href="#RFC6928" class="cite xref">RFC6928</a>]</span>), an RTT estimate, and BBR.StartupPacingGain. If the connection has
-already observed an RTT sample (C.srtt &gt; 0, e.g., from a handshake completed
-prior to OnInit()), InitPacingRate() uses C.srtt and sets BBR.has_seen_rtt to
-true. Otherwise C.srtt is 0, meaning no RTT sample has been observed yet
-(e.g., when congestion control is initialized before any packets are
-acknowledged, or when handshake retransmissions prevent an unambiguous RTT
-measurement), and so InitPacingRate() uses a nominal default RTT of 1ms
-and leaves BBR.has_seen_rtt false. By using a 1ms nominal default RTT before an
-RTT sample is available, the aim is to strike a balance, avoiding
-artificially throttling initial transmissions on paths with RTTs higher
-than 1ms, at the cost of artificial throttling for paths with RTTs lower
-than 1ms. InitPacingRate() is defined as follows:<a href="#section-5.6.2-6" class="pilcrow">¶</a></p>
+<p id="section-5.6.2-6">When a BBR flow starts, it has no BBR.bw estimate, and thus BBR.bw is 0.
+OnInit() calls InitPacingRate() to set an
+initial pacing rate from C.cwnd (initially C.InitialCwnd, e.g., from
+<span>[<a href="#RFC6928" class="cite xref">RFC6928</a>]</span>), an RTT estimate, and BBR.StartupPacingGain. If an RTT sample is
+available (C.srtt &gt; 0, e.g., from a handshake before OnInit()),
+InitPacingRate() uses C.srtt and sets BBR.has_seen_rtt to true. Otherwise
+(C.srtt is 0, e.g., before any ACK or when handshake retransmissions prevent an
+unambiguous RTT sample), it uses a 1ms default RTT and leaves BBR.has_seen_rtt
+false. This 1ms default RTT strikes a balance: it avoids artificially
+throttling initial transmissions when RTT &gt; 1ms, at the cost of doing so when
+RTT &lt; 1ms. InitPacingRate() is defined as follows:<a href="#section-5.6.2-6" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.6.2-7">
 <pre>
   InitPacingRate():
@@ -5246,32 +5260,26 @@ than 1ms. InitPacingRate() is defined as follows:<a href="#section-5.6.2-6" clas
     C.pacing_rate = BwToPacingRate(nominal_bw, BBR.StartupPacingGain)
 </pre><a href="#section-5.6.2-7" class="pilcrow">¶</a>
 </div>
-<p id="section-5.6.2-8">After initialization, on each ACK BBR updates its pacing rate by executing
-SetPacingRate(), which invokes SetPacingRateWithGain(BBR.pacing_gain). If
-BBR.has_seen_rtt is still false when the connection first obtains an RTT sample
-(C.srtt &gt; 0), SetPacingRateWithGain() first calls InitPacingRate() once to
-re-initialize C.pacing_rate using the newly measured C.srtt and set
-BBR.has_seen_rtt to true. Re-initializing C.pacing_rate once upon the first
-RTT sample replaces the initial 1ms-based nominal pacing rate with a rate
-calibrated to the path's measured RTT: lowering C.pacing_rate when C.srtt
-exceeds 1ms (preventing excessive pacing rates during Startup and for
-application-limited flows that never fill the pipe) and raising C.pacing_rate
-when C.srtt is below 1ms. At the same time, scaling C.cwnd / C.srtt by
-BBR.StartupPacingGain (rather than a gain of 1.0) ensures that C.pacing_rate
-remains high enough in Startup to utilize the growing C.cwnd and double the
-sending rate in the next round trip, even when the first ACK acknowledges only
-a small portion of the initial flight. (Note that in UpdateControlParameters(),
-SetPacingRate() runs before SetCwnd(), so in the absence of prior loss recovery
-C.cwnd is still C.InitialCwnd when this re-initialization occurs.)<a href="#section-5.6.2-8" class="pilcrow">¶</a></p>
-<p id="section-5.6.2-9">Then SetPacingRateWithGain() updates C.pacing_rate to be proportional to
-BBR.bw, as long as BBR estimates that it has filled the pipe
-(BBR.full_bw_reached is true; see <a href="#startup" class="auto internal xref">Section 5.3.1</a> for details), or doing so
-increases C.pacing_rate. Once BBR.has_seen_rtt is true, limiting pacing rate
-updates in this way helps the connection probe robustly for bandwidth until it
-estimates it has reached its full available bandwidth ("filled the pipe"). In
-particular, this prevents C.pacing_rate from being reduced when the connection
-has only seen application-limited bandwidth samples. More precisely,
-SetPacingRateWithGain() and SetPacingRate() are defined as follows:<a href="#section-5.6.2-9" class="pilcrow">¶</a></p>
+<p id="section-5.6.2-8">After initialization, on each ACK BBR runs SetPacingRate(), which calls
+SetPacingRateWithGain(BBR.pacing_gain). If BBR.has_seen_rtt is false when the
+first RTT sample arrives (C.srtt &gt; 0), SetPacingRateWithGain() calls
+InitPacingRate() once to set BBR.has_seen_rtt to true and replace the 1ms-based
+rate with one calibrated to C.srtt. This lowers C.pacing_rate when C.srtt &gt; 1ms
+(preventing excessive rates during Startup and for application-limited flows
+that never fill the pipe) and raises it when C.srtt &lt; 1ms. Scaling
+C.cwnd / C.srtt by BBR.StartupPacingGain (rather than 1.0) keeps C.pacing_rate
+high enough in Startup to use the growing C.cwnd and double the sending rate in
+the next round trip, even when the first ACK acknowledges only a small portion
+of the initial flight. (In UpdateControlParameters(), SetPacingRate() runs
+before SetCwnd(), so without prior loss recovery, C.cwnd is still
+C.InitialCwnd.)<a href="#section-5.6.2-8" class="pilcrow">¶</a></p>
+<p id="section-5.6.2-9">SetPacingRateWithGain() then sets C.pacing_rate proportional to BBR.bw if BBR
+estimates it has filled the pipe (BBR.full_bw_reached is true; see <a href="#startup" class="auto internal xref">Section 5.3.1</a>)
+or if doing so increases C.pacing_rate. Once BBR.has_seen_rtt is true, this
+lets BBR probe robustly for its full available bandwidth, preventing
+C.pacing_rate from being reduced when the flow has seen only
+application-limited bandwidth samples. SetPacingRateWithGain() and
+SetPacingRate() are defined as follows:<a href="#section-5.6.2-9" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.6.2-10">
 <pre>
   SetPacingRateWithGain(pacing_gain):
@@ -5465,10 +5473,11 @@ event was spurious.<a href="#section-5.6.4.4-4" class="pilcrow">¶</a></p>
 </div>
 <p id="section-5.6.4.4-10">Upon exiting loss recovery (RTO recovery or Fast Recovery), either by repairing
 all losses or undoing recovery, BBR restores the best-known cwnd value we
-had upon entering loss recovery:<a href="#section-5.6.4.4-10" class="pilcrow">¶</a></p>
+had upon entering loss recovery and clears BBR.is_undo_saved:<a href="#section-5.6.4.4-10" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.6.4.4-11">
 <pre>
   RestoreCwnd()
+  BBR.is_undo_saved = false
 </pre><a href="#section-5.6.4.4-11" class="pilcrow">¶</a>
 </div>
 <p id="section-5.6.4.4-12">Note that exiting loss recovery happens during ACK processing, and at the
