@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-08T10:06:21.820509+00:00",
+  "timestamp": "2026-12-10T13:25:40.508369+00:00",
   "repo": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
   "labels": [
     {
@@ -11184,7 +11184,7 @@
       "labels": [],
       "body": "As reported in issue #136, the draft's pacing rate specification was\ninconsistent between its prose and pseudocode, left open questions for\nimplementations about pacing after the first ACK, and diverged from\nLinux TCP BBRv3:\n\n+ The prose noted that InitPacingRate() used \"the initial C.srtt after\n  the first non-zero RTT sample\", but InitPacingRate() was called only\n  in OnInit(). When OnInit() ran before any RTT sample was observed\n  (C.srtt == 0), InitPacingRate() computed C.pacing_rate from the 1ms\n  nominal default RTT, and SetPacingRateWithGain() never re-initialized\n  C.pacing_rate once the first RTT sample arrived, preventing\n  C.pacing_rate from being lowered below the 1ms-based rate until\n  BBR.full_bw_reached became true.\n\n+ InitPacingRate() omitted BBR.PacingMarginPercent, whereas\n  SetPacingRateWithGain() applied it, and used C.InitialCwnd rather than\n  C.cwnd.\n\n+ SetPacingRateWithGain() and SetPacingRate() referenced bare \"bw\" and\n  \"C.pacing_gain\" instead of BBR.bw and BBR.pacing_gain.\n\nUpdate the prose and pseudocode to match the essential behavior of Linux\nTCP BBRv3 (bbr_bw_to_pacing_rate(), bbr_init_pacing_rate_from_rtt(),\nbbr_set_pacing_rate(), and bbr_init()):\n\n+ Add BBR.has_seen_rtt (initialized to false in OnInit()) to track\n  whether BBR has seen a valid RTT sample (C.srtt > 0) for initializing\n  C.pacing_rate.\n\n+ Clarify in the C.srtt definition that C.srtt is 0 when no RTT sample\n  has been observed yet (distinct from any pre-measurement default\n  initial RTT value used for loss recovery timers, e.g., in RFC 9002).\n\n+ Introduce BwToPacingRate(bw, pacing_gain) so that both\n  InitPacingRate() and SetPacingRateWithGain() consistently apply\n  BBR.PacingMarginPercent, and update the BBR.PacingMarginPercent\n  definition accordingly.\n\n+ Update InitPacingRate() to be structured as follows: If C.srtt is\n  set (greater than 0), then use rtt = C.srtt and BBR.has_seen_rtt =\n  true. else use rtt = 1ms default otherwise. Then compute nominal_bw\n  = C.cwnd / rtt, and set C.pacing_rate via BwToPacingRate(nominal_bw,\n  BBR.StartupPacingGain).\n\n+ Update SetPacingRateWithGain() to call InitPacingRate() once upon the\n  first observed RTT sample (!BBR.has_seen_rtt && C.srtt > 0) before\n  applying the BBR.full_bw_reached || rate > C.pacing_rate check, and\n  fix the BBR.bw and BBR.pacing_gain names in the prose and pseudocode.\n\n+ Document the rationale for calibrating C.pacing_rate once on the first\n  RTT sample (lowering it when C.srtt > 1ms and raising it when\n  C.srtt < 1ms) and for scaling C.cwnd / C.srtt by BBR.StartupPacingGain\n  rather than a gain of 1.0 so Startup can utilize the growing C.cwnd\n  and double the sending rate in the next round trip.\n\nCloses #136\nLink: https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/issues/136\n",
       "createdAt": "2026-12-07T21:29:59Z",
-      "updatedAt": "2026-12-08T00:39:36Z",
+      "updatedAt": "2026-12-08T17:53:27Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "43c3250d7b6b031a6be40b4e67b860ddf08d0d16",
@@ -11202,6 +11202,13 @@
           "body": "I pushed a more succinct second version...\n",
           "createdAt": "2026-12-08T00:39:36Z",
           "updatedAt": "2026-12-08T00:39:36Z"
+        },
+        {
+          "author": "antoniovicente",
+          "authorAssociation": "CONTRIBUTOR",
+          "body": "Thanks for the fix!",
+          "createdAt": "2026-12-08T17:53:27Z",
+          "updatedAt": "2026-12-08T17:53:27Z"
         }
       ],
       "reviews": []
@@ -11218,7 +11225,7 @@
       "labels": [],
       "body": "Several pseudocode functions taking Packet parameters already included\nparameter type annotations (e.g., OnPacketSent(Packet P),\nUpdateRateSample(Packet P), IsNewestPacket(Packet P),\nHandleLostPacket(Packet P)), while the remaining parameterized\npseudocode functions omitted type annotations on some or all of their\nformal parameters.\n\nAdd consistent parameter type annotations to all remaining formal\nparameters in draft-ietf-ccwg-bbr.md:\n\n- HasElapsedInPhase(interval) -> HasElapsedInPhase(float interval)\n- IsInflightTooHigh(rate_sample) ->\n  IsInflightTooHigh(RateSample rate_sample)\n- HandleInflightTooHigh(rate_sample) ->\n  HandleInflightTooHigh(RateSample rate_sample)\n- InflightAtLoss(rate_sample, Packet P) ->\n  InflightAtLoss(RateSample rate_sample, Packet P)\n- SetPacingRateWithGain(pacing_gain) ->\n  SetPacingRateWithGain(float pacing_gain)\n- BDPMultiple(gain) -> BDPMultiple(float gain)\n- QuantizationBudget(inflight_cap) ->\n  QuantizationBudget(int inflight_cap)\n- Inflight(gain) -> Inflight(float gain)\n\nNo algorithmic or behavioral changes.\n",
       "createdAt": "2026-12-08T00:44:07Z",
-      "updatedAt": "2026-12-08T00:44:08Z",
+      "updatedAt": "2026-12-10T01:12:31Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "43c3250d7b6b031a6be40b4e67b860ddf08d0d16",
@@ -11230,7 +11237,21 @@
       "mergedBy": null,
       "mergeCommit": null,
       "comments": [],
-      "reviews": []
+      "reviews": [
+        {
+          "id": "PRR_kwDOL3MllM8AAAABddjmHw",
+          "commit": {
+            "abbreviatedOid": "95b9bab"
+          },
+          "author": "jbeshay",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-10T01:12:31Z",
+          "updatedAt": "2026-12-10T01:12:31Z",
+          "comments": []
+        }
+      ]
     }
   ]
 }
