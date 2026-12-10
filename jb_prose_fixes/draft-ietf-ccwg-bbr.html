@@ -30,17 +30,17 @@ specifies version 3 of the BBR algorithm, BBRv3.
 <!-- Generator version information:
   xml2rfc 3.35.0
     Python 3.14.10
-    ConfigArgParse 1.10.1
+    ConfigArgParse 1.10.2
     google-i18n-address 3.1.1
     intervaltree 3.2.1
     Jinja2 3.1.6
-    lxml 6.1.1
+    lxml 6.2.1
     natsort 8.4.0
-    platformdirs 4.14.7
+    platformdirs 4.14.9
     pycountry 24.6.1
-    PyYAML 6.0.3
-    requests 2.33.1
-    wcwidth 0.9.4
+    PyYAML 6.0.4
+    requests 2.34.2
+    wcwidth 0.9.6
 -->
 <link href="draft-ietf-ccwg-bbr.xml" rel="alternate" type="application/rfc+xml">
 <link href="#copyright" rel="license">
@@ -1056,11 +1056,11 @@ svg {
 <thead><tr>
 <td class="left">Internet-Draft</td>
 <td class="center">BBR</td>
-<td class="right">November 2026</td>
+<td class="right">December 2026</td>
 </tr></thead>
 <tfoot><tr>
 <td class="left">Cardwell, et al.</td>
-<td class="center">Expires 30 May 2027</td>
+<td class="center">Expires 13 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1073,12 +1073,12 @@ svg {
 <dd class="internet-draft">draft-ietf-ccwg-bbr-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-11-26" class="published">26 November 2026</time>
+<time datetime="2026-12-10" class="published">10 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Experimental</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-05-30">30 May 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-13">13 June 2027</time></dd>
 <dt class="label-authors">Authors:</dt>
 <dd class="authors">
 <div class="author">
@@ -1147,7 +1147,7 @@ specifies version 3 of the BBR algorithm, BBRv3.<a href="#section-abstract-1" cl
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 30 May 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 13 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1907,7 +1907,7 @@ filter window in steady-state = 10 (in units of packet-timed round trips).<a hre
 <a href="#section-2.13" class="section-number selfRef">2.13. </a><a href="#name-startup-parameters-and-stat" class="section-name selfRef">Startup Parameters and State</a>
         </h3>
 <p id="section-2.13-1">BBR.full_bw_reached: A boolean that records whether BBR estimates that it
-has fully utilized its available bandwidth. Once set, it stays set unless an
+has fully utilized its available bandwidth. Once set, it stays true unless an
 undo of a spurious loss recovery resets it.<a href="#section-2.13-1" class="pilcrow">¶</a></p>
 <p id="section-2.13-2">BBR.full_bw_now: A boolean that records whether BBR estimates that it has
 fully utilized its available bandwidth since it most recently started looking.<a href="#section-2.13-2" class="pilcrow">¶</a></p>
@@ -2545,15 +2545,13 @@ well in practice for congestion control and telemetry purposes.<a href="#section
               </h6>
 <p id="section-4.1.2.1.1-1">This algorithm requires the following new state variables for each transport
 connection:<a href="#section-4.1.2.1.1-1" class="pilcrow">¶</a></p>
-<p id="section-4.1.2.1.1-2">C.delivered_time: The wall clock time when C.delivered was last updated. When
-a packet is sent with no unacknowledged data, this is reset to that packet's
-send time.<a href="#section-4.1.2.1.1-2" class="pilcrow">¶</a></p>
-<p id="section-4.1.2.1.1-3">C.first_send_time: The send time of the packet that was most recently marked
-as delivered. When a packet is sent with no unacknowledged data, this is reset
-to that packet's send time.<a href="#section-4.1.2.1.1-3" class="pilcrow">¶</a></p>
-<p id="section-4.1.2.1.1-4">C.app_limited: The value of C.delivered + C.inflight when the connection was
-last marked as application-limited, or 0 if the connection is not currently
-application-limited.<a href="#section-4.1.2.1.1-4" class="pilcrow">¶</a></p>
+<p id="section-4.1.2.1.1-2">C.delivered_time: The wall clock time when C.delivered was last updated (or
+P.send_time when sent with C.unacked == 0).<a href="#section-4.1.2.1.1-2" class="pilcrow">¶</a></p>
+<p id="section-4.1.2.1.1-3">C.first_send_time: The send time of the packet most recently marked as
+delivered (or P.send_time when sent with C.unacked == 0).<a href="#section-4.1.2.1.1-3" class="pilcrow">¶</a></p>
+<p id="section-4.1.2.1.1-4">C.app_limited: The C.delivered threshold at which the current
+application-limited phase ends (set to max(C.delivered + C.inflight, 1)), or 0
+if not application-limited.<a href="#section-4.1.2.1.1-4" class="pilcrow">¶</a></p>
 <p id="section-4.1.2.1.1-5">We also assume that the transport protocol sender implementation tracks the
 following state per connection. If the following state variables are not
 tracked by an existing implementation, all the following parameters MUST
@@ -3056,21 +3054,11 @@ the relationship between the different states:<a href="#section-5.1.1-1" class="
     +---- ProbeRTT &lt;-----------+
 </pre><a href="#section-5.1.1-2" class="pilcrow">¶</a>
 </div>
-<p id="section-5.1.1-3">For readability, the diagram omits the following transitions:<a href="#section-5.1.1-3" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-5.1.1-4.1">
-              <p id="section-5.1.1-4.1.1">ProbeBW_DOWN to ProbeBW_REFILL, when it is time to probe for bandwidth
-before ProbeBW_DOWN is done (see IsTimeToProbeBW()).<a href="#section-5.1.1-4.1.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-5.1.1-4.2">
-              <p id="section-5.1.1-4.2.1">ProbeBW_DOWN or ProbeBW_CRUISE to ProbeBW_REFILL, for precautionary
-bandwidth probing (see <a href="#bandwidth-probing-caution" class="auto internal xref">Section 5.3.3.6</a>).<a href="#section-5.1.1-4.2.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-5.1.1-4.3">
-              <p id="section-5.1.1-4.3.1">Back to Startup or ProbeBW_REFILL, when undoing a spurious loss recovery
-(see HandleSpuriousLossDetection()).<a href="#section-5.1.1-4.3.1" class="pilcrow">¶</a></p>
-</li>
-          </ul>
+<p id="section-5.1.1-3">For readability, the diagram omits direct transitions from ProbeBW_DOWN to
+ProbeBW_REFILL (via IsTimeToProbeBW() or precautionary probing in
+<a href="#bandwidth-probing-caution" class="auto internal xref">Section 5.3.3.6</a>) and transitions back to Startup or
+ProbeBW_REFILL when undoing a spurious loss recovery
+(HandleSpuriousLossDetection()).<a href="#section-5.1.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="state-machine-operation-overview">
@@ -3367,18 +3355,16 @@ RS.delivery_rate.<a href="#section-5.3.1.2-1" class="pilcrow">¶</a></p>
 <p id="section-5.3.1.2-2">BBR tracks the status of the current full-pipe estimation process in the
 boolean BBR.full_bw_now, and uses BBR.full_bw_now to exit ProbeBW_UP. BBR
 records in the boolean BBR.full_bw_reached whether BBR estimates that it
-has ever fully utilized its available bandwidth (over the lifetime of the
-connection), and uses BBR.full_bw_reached to decide when to exit Startup
-and enter Drain.<a href="#section-5.3.1.2-2" class="pilcrow">¶</a></p>
+has fully utilized its available bandwidth, and uses BBR.full_bw_reached to
+decide when to exit Startup and enter Drain.<a href="#section-5.3.1.2-2" class="pilcrow">¶</a></p>
 <p id="section-5.3.1.2-3">The full pipe estimator works as follows: if BBR counts several (three)
 non-application-limited rounds where attempts to significantly increase the
 delivery rate actually result in little increase (less than 25 percent),
 then it estimates that it has fully utilized the per-flow available bandwidth,
 and sets both BBR.full_bw_now and BBR.full_bw_reached to true.<a href="#section-5.3.1.2-3" class="pilcrow">¶</a></p>
-<p id="section-5.3.1.2-4">Upon starting a full pipe detection process (either on startup or when probing
-for an increase in bandwidth), the following steps are taken. When starting
-ProbeBW_UP, BBR then seeds BBR.full_bw with the current RS.delivery_rate, so
-the plateau check starts counting from the first round of ProbeBW_UP:<a href="#section-5.3.1.2-4" class="pilcrow">¶</a></p>
+<p id="section-5.3.1.2-4">Upon starting a full pipe detection process (in Startup or ProbeBW_UP), BBR
+runs ResetFullBW() (and in ProbeBW_UP also seeds BBR.full_bw with
+RS.delivery_rate):<a href="#section-5.3.1.2-4" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.3.1.2-5">
 <pre>
   ResetFullBW():
@@ -3493,15 +3479,12 @@ than one round trip:<a href="#section-5.3.2-1" class="pilcrow">¶</a></p>
     BBR.drain_start_round = BBR.round_count
 </pre><a href="#section-5.3.2-2" class="pilcrow">¶</a>
 </div>
-<p id="section-5.3.2-3">In Drain, when the amount of data in flight is less than or equal to the
-estimated BDP plus the quantization budget (Inflight(1.0)), meaning BBR
-estimates that the queue at the bottleneck link has been fully drained, then BBR
-exits Drain and enters ProbeBW. Normally, this condition should be met within
-one round trip of entering the drain state. However, it could take longer if the
-bandwidth was overestimated during Startup due to interactions with competing
-flows. In that case, BBR enters ProbeBW after more than 3 round trips, allowing
-the bandwidth max filter to advance during the next probing cycle. To implement
-this, upon every ACK BBR executes:<a href="#section-5.3.2-3" class="pilcrow">¶</a></p>
+<p id="section-5.3.2-3">In Drain, when C.inflight drops to or below Inflight(1.0) (estimated BDP,
+floored by QuantizationBudget()), BBR estimates the bottleneck queue has
+drained and enters ProbeBW. This normally takes at most one round trip, but if
+Startup overestimated bandwidth due to competing flows, BBR exits Drain after
+more than 3 round trips so the max_bw filter can advance. Upon every ACK BBR
+executes:<a href="#section-5.3.2-3" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.3.2-4">
 <pre>
   CheckDrainDone():
@@ -3556,14 +3539,13 @@ buffer or free time slots in the bottleneck link) that can be used by
 cross traffic (both for convergence of bandwidth shares and for burst tolerance).<a href="#section-5.3.3.1-3.1.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-5.3.3.1-3.2">
-                <p id="section-5.3.3.1-3.2.1">C.inflight is less than or equal to the estimated BDP based on BBR.max_bw,
-plus the quantization budget, i.e. the flow estimates that it has drained
-any queue at the bottleneck.<a href="#section-5.3.3.1-3.2.1" class="pilcrow">¶</a></p>
+                <p id="section-5.3.3.1-3.2.1">C.inflight is at or below the estimated BDP based on BBR.max_bw, floored by
+QuantizationBudget(), indicating the bottleneck queue has drained.<a href="#section-5.3.3.1-3.2.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
-<p id="section-5.3.3.1-4">If it is time to probe for bandwidth again (see
-<a href="#time-scale-for-bandwidth-probing-" class="auto internal xref">Section 5.3.3.8</a>) before these conditions are met, the flow
-goes directly from ProbeBW_DOWN to ProbeBW_REFILL.<a href="#section-5.3.3.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.3.3.1-4">If IsTimeToProbeBW() triggers earlier (see
+<a href="#time-scale-for-bandwidth-probing-" class="auto internal xref">Section 5.3.3.8</a>), BBR transitions directly to
+ProbeBW_REFILL.<a href="#section-5.3.3.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="probebwcruise">
@@ -3640,12 +3622,9 @@ in flight.<a href="#section-5.3.3.3-4" class="pilcrow">¶</a></p>
             <h5 id="name-accelerating-to-probe-for-b">
 <a href="#section-5.3.3.5" class="section-number selfRef">5.3.3.5. </a><a href="#name-accelerating-to-probe-for-b" class="section-name selfRef">Accelerating to Probe for Bandwidth</a>
             </h5>
-<p id="section-5.3.3.5-1">After ProbeBW_REFILL refills the pipe, ProbeBW_UP probes for possible increases
-in available bandwidth by raising the sending rate, using a BBR.pacing_gain of
-1.25, to send faster than the current estimated available bandwidth. It also
-raises BBR.cwnd_gain to 2.25, and allows an extra 2 * C.SMSS in flight (see
-QuantizationBudget()), to ensure that the flow can send faster than it had been,
-even if C.cwnd was previously limiting the sending process.<a href="#section-5.3.3.5-1" class="pilcrow">¶</a></p>
+<p id="section-5.3.3.5-1">After ProbeBW_REFILL refills the pipe, ProbeBW_UP probes for more bandwidth
+using BBR.pacing_gain = 1.25. It also sets BBR.cwnd_gain = 2.25 and adds
+2 * C.SMSS in QuantizationBudget() so C.cwnd does not prevent sending faster.<a href="#section-5.3.3.5-1" class="pilcrow">¶</a></p>
 <p id="section-5.3.3.5-2">If the flow has not set BBR.inflight_longterm, it implicitly tries to raise
 C.inflight to at least BBR.pacing_gain * BBR.bdp = 1.25 *
 BBR.bdp.<a href="#section-5.3.3.5-2" class="pilcrow">¶</a></p>
@@ -3671,16 +3650,12 @@ bandwidth.<a href="#section-5.3.3.5-3" class="pilcrow">¶</a></p>
             <h5 id="name-precautionary-bandwidth-pro">
 <a href="#section-5.3.3.6" class="section-number selfRef">5.3.3.6. </a><a href="#name-precautionary-bandwidth-pro" class="section-name selfRef">Precautionary Bandwidth Probing</a>
             </h5>
-<p id="section-5.3.3.6-1">Increasing a flow's sending rate is essential for ensuring proper bandwidth
-utilization, but raises risks for excessive queuing or packet loss. These risks
-are mitigated by the "precautionary bandwidth probing" mechanism. It allows
-flows to persist in ProbeBW_UP only if the most recent bandwidth probe did not
-result in excess loss. If the most recent probe saw excess loss (during
-ProbeBW_UP or the round trip after it), then the following ProbeBW_UP phase is a
-brief "precautionary bandwidth probing" phase that lasts only until C.inflight
-reaches BBR.inflight_longterm. If the "precautionary bandwidth probing" phase
-succeeds (there is no excess loss) then the flow immediately returns to
-ProbeBW_REFILL and then ProbeBW_UP, and persists in ProbeBW_UP.<a href="#section-5.3.3.6-1" class="pilcrow">¶</a></p>
+<p id="section-5.3.3.6-1">Increasing the sending rate risks excessive queuing or packet loss. To mitigate
+this, if the most recent bandwidth probe saw excess loss (during ProbeBW_UP or
+the following round trip), the next ProbeBW_UP is a brief "precautionary" probe
+that exits once C.inflight reaches BBR.inflight_longterm. If that succeeds
+without excess loss, BBR immediately returns to ProbeBW_REFILL and ProbeBW_UP
+to persist in probing.<a href="#section-5.3.3.6-1" class="pilcrow">¶</a></p>
 <p id="section-5.3.3.6-2">The "precautionary bandwidth probing" mechanism is motivated by the fact that a
 full round trip is required to receive feedback indicating the level of queuing
 delay and/or packet loss associated with a given level of
@@ -3741,10 +3716,10 @@ of the following conditions are met:<a href="#section-5.3.3.7-1" class="pilcrow"
   exceeds BBR.LossThresh (2%).<a href="#section-5.3.3.7-2.2.1" class="pilcrow">¶</a></p>
 </li>
               <li id="section-5.3.3.7-2.3">
-                <p id="section-5.3.3.7-2.3.1">Precautionary Bandwidth Probing: Deceleration: If the previous
-  ProbeBW_UP resulted in excess loss (BBR.prev_probe_too_high is true), and
+                <p id="section-5.3.3.7-2.3.1">Precautionary Bandwidth Probing: Deceleration: If the most recent
+  bandwidth probe saw excess loss (BBR.prev_probe_too_high is true), and
   C.inflight reaches the risky BBR.inflight_longterm level established
-  during that previous ProbeBW_UP, then the flow stops the bandwidth probe
+  by that probe, then the flow stops the bandwidth probe
   early (setting BBR.prev_probe_precautionary to true) and transitions to
   ProbeBW_DOWN, to reduce the risks of causing excessive queuing delay
   and/or loss.<a href="#section-5.3.3.7-2.3.1" class="pilcrow">¶</a></p>
@@ -4145,33 +4120,26 @@ that acknowledges new data, to advance the ProbeBW state machine:<a href="#secti
 ProbeRTT state to try to cooperate to periodically drain the bottleneck queue,
 and thus improve their BBR.min_rtt estimate of the unloaded two-way propagation
 delay.<a href="#section-5.3.4.1-1" class="pilcrow">¶</a></p>
-<p id="section-5.3.4.1-2">A critical point is that when the BBR.min_rtt estimate expires, BBR enters
-ProbeRTT at the same time as it accepts a new, possibly higher, BBR.min_rtt
-sample. While in ProbeRTT, C.cwnd stays capped based on the old BBR.min_rtt
-(BBR.probe_rtt_cwnd), so a higher BBR.min_rtt does not raise C.cwnd until
-ProbeRTT has made a concerted and coordinated effort to drain the bottleneck
-queue and make a robust BBR.min_rtt measurement. This allows the BBR.min_rtt
-estimates of ensembles of BBR flows to converge, avoiding feedback loops of
-ever-increasing queues and RTT samples.<a href="#section-5.3.4.1-2" class="pilcrow">¶</a></p>
+<p id="section-5.3.4.1-2">Critically, when BBR.min_rtt expires, BBR saves BBR.probe_rtt_cwnd (0.5 *
+estimated BDP from the old BBR.min_rtt) before accepting a new, possibly higher
+sample and entering ProbeRTT. Capping C.cwnd to BBR.probe_rtt_cwnd during
+ProbeRTT prevents a higher BBR.min_rtt from raising C.cwnd until flows have
+coordinated to drain the bottleneck queue and re-measure BBR.min_rtt, avoiding
+feedback loops of ever-increasing queues and RTTs.<a href="#section-5.3.4.1-2" class="pilcrow">¶</a></p>
 <p id="section-5.3.4.1-3">The ProbeRTT state works in concert with BBR.min_rtt estimation. Up to once
 every BBR.MinRTTFilterLen = 10 seconds, the flow enters ProbeRTT, decelerating
 by setting its cwnd_gain to BBR.ProbeRTTCwndGain = 0.5 to reduce
 C.inflight to half of its estimated BDP, to try to measure the unloaded
 two-way propagation delay.<a href="#section-5.3.4.1-3" class="pilcrow">¶</a></p>
-<p id="section-5.3.4.1-4">Before expiring the BBR.min_rtt filter and entering ProbeRTT, BBR saves
-BBR.probe_rtt_cwnd as 0.5 * estimated_BDP based on the old (pre-expiration)
-BBR.min_rtt. This ensures that during ProbeRTT the cwnd is based on a BDP
-estimate using the BBR.min_rtt value from the previous filter window,
-increasing the likelihood of fully draining the bottleneck queue.<a href="#section-5.3.4.1-4" class="pilcrow">¶</a></p>
-<p id="section-5.3.4.1-5">The algorithm for ProbeRTT is as follows:<a href="#section-5.3.4.1-5" class="pilcrow">¶</a></p>
-<p id="section-5.3.4.1-6">Entry conditions: In any state other than ProbeRTT itself, if the
+<p id="section-5.3.4.1-4">The algorithm for ProbeRTT is as follows:<a href="#section-5.3.4.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.3.4.1-5">Entry conditions: In any state other than ProbeRTT itself, if the
 BBR.min_rtt estimate has not been updated (i.e., by getting a
 lower RTT measurement) for more than BBR.MinRTTFilterLen = 10 seconds, then BBR
-enters ProbeRTT and reduces the BBR.cwnd_gain to BBR.ProbeRTTCwndGain = 0.5.<a href="#section-5.3.4.1-6" class="pilcrow">¶</a></p>
-<p id="section-5.3.4.1-7">Exit conditions: After holding C.inflight to at most ProbeRTTCwnd() for at
+enters ProbeRTT and reduces the BBR.cwnd_gain to BBR.ProbeRTTCwndGain = 0.5.<a href="#section-5.3.4.1-5" class="pilcrow">¶</a></p>
+<p id="section-5.3.4.1-6">Exit conditions: After holding C.inflight to at most ProbeRTTCwnd() for at
 least BBR.ProbeRTTDuration (200 ms) and at least one packet-timed round trip,
 BBR leaves ProbeRTT and transitions to ProbeBW if it estimates the pipe was
-filled already, or Startup otherwise.<a href="#section-5.3.4.1-7" class="pilcrow">¶</a></p>
+filled already, or Startup otherwise.<a href="#section-5.3.4.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="probertt-design-rationale">
@@ -4200,11 +4168,10 @@ traffic levels or routes change, but long enough so that interactive
 applications (e.g., Web, remote procedure calls, video chunks) often have
 natural silences or low-rate periods within the window where the flow's rate is
 low enough for long enough to drain its queue in the bottleneck. Then the
-BBR.min_rtt filter opportunistically picks up a lower RTT sample, and the
-BBR.min_rtt estimate refreshes without requiring ProbeRTT. A sample equal to the
-current BBR.min_rtt does not refresh it. This way, flows typically need only pay
-the throughput penalty if there are multiple bulk flows busy sending over the
-entire BBR.MinRTTFilterLen window.<a href="#section-5.3.4.2-4" class="pilcrow">¶</a></p>
+BBR.min_rtt filter opportunistically picks up a strictly lower RTT sample,
+refreshing BBR.min_rtt without requiring ProbeRTT. This way, flows typically
+need only pay the throughput penalty if there are multiple bulk flows busy
+sending over the entire BBR.MinRTTFilterLen window.<a href="#section-5.3.4.2-4" class="pilcrow">¶</a></p>
 <p id="section-5.3.4.2-5">As an optimization, when restarting from idle and finding that the
 BBR.min_rtt has expired, BBR does not enter ProbeRTT; the idleness
 is deemed a sufficient attempt to coordinate to drain the queue.<a href="#section-5.3.4.2-5" class="pilcrow">¶</a></p>
@@ -4338,19 +4305,12 @@ ProbeBW_CRUISE.<a href="#section-5.3.4.4-3" class="pilcrow">¶</a></p>
           <h4 id="name-actions-when-restarting-fro">
 <a href="#section-5.4.1" class="section-number selfRef">5.4.1. </a><a href="#name-actions-when-restarting-fro" class="section-name selfRef">Actions when Restarting from Idle</a>
           </h4>
-<p id="section-5.4.1-1">When restarting from idle in ProbeBW states, BBR leaves C.cwnd as-is and paces
-packets at BBR.bw (less the pacing margin), aiming to return as quickly as
-possible to its target operating point of rate balance and a full pipe.
-Specifically, if the flow's BBR.state is ProbeBW, and the flow is
-application-limited, and there are no packets in flight currently, then before
-the flow sends one or more packets BBR sets C.pacing_rate using a pacing gain of
-1.<a href="#section-5.4.1-1" class="pilcrow">¶</a></p>
-<p id="section-5.4.1-2">Also, when restarting from idle BBR checks to see if the connection is in
-ProbeRTT and BBR.ProbeRTTDuration has elapsed. In this case BBR does not wait
-for a round trip to elapse, since nothing is in flight. If a connection goes
-idle during ProbeRTT then often BBR.ProbeRTTDuration will have elapsed by
-the time it restarts, so that the connection can restore C.cwnd to its full
-value before it starts transmitting a new flight of data.<a href="#section-5.4.1-2" class="pilcrow">¶</a></p>
+<p id="section-5.4.1-1">When restarting from idle (C.inflight == 0 and C.app_limited) in ProbeBW, BBR
+leaves C.cwnd unchanged and sets C.pacing_rate with a pacing gain of 1 (BBR.bw
+less the pacing margin) to quickly return to rate balance and a full pipe.<a href="#section-5.4.1-1" class="pilcrow">¶</a></p>
+<p id="section-5.4.1-2">If restarting from idle in ProbeRTT, BBR checks whether BBR.ProbeRTTDuration
+has elapsed (without waiting for a round trip, since nothing is in flight) so
+it can restore C.cwnd before transmitting a new flight.<a href="#section-5.4.1-2" class="pilcrow">¶</a></p>
 <p id="section-5.4.1-3">More precisely, the BBR algorithm takes the following steps in
 HandleRestartFromIdle() before sending a packet for a flow:<a href="#section-5.4.1-3" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.4.1-4">
@@ -4547,7 +4507,7 @@ network limits, not application limits. By default, the estimator discards
 application-limited samples, since by definition they reflect application
 limits. However, the estimator does use application-limited samples if the
 measured delivery rate happens to be at least as large as the current BBR.max_bw
-estimate, since this indicates the current BBR.max_bw estimate is too low.<a href="#section-5.5.4-1" class="pilcrow">¶</a></p>
+estimate, since this shows the path can still sustain at least that rate.<a href="#section-5.5.4-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="updating-the-bbrmaxbw-max-filter">
@@ -4574,10 +4534,9 @@ UpdateMaxBw() to update the BBR.max_bw estimator as follows:<a href="#section-5.
 for tracking the minimum/maximum value of a data stream over some measurement
 window. The description of the algorithm and a sample implementation are
 available in Linux <span>[<a href="#KN_FILTER" class="cite xref">KN_FILTER</a>]</span>. Since BBR.MaxBwFilterLen is 2, a simpler
-option is to keep two slots, holding the max delivery rate in the previous
-and current ProbeBW cycles. BBR.max_bw is the larger of the two. When
-BBR.cycle_count advances, the previous slot takes the value of the current
-slot, and the current slot is reset to 0.<a href="#section-5.5.5-3" class="pilcrow">¶</a></p>
+option is two slots holding the previous and current cycle maxima (BBR.max_bw
+is the larger of the two); advancing BBR.cycle_count shifts current into
+previous and resets current to 0, so no explicit counter is needed.<a href="#section-5.5.5-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="tracking-time-for-the-bbrmaxbw-max-filter">
@@ -4587,15 +4546,11 @@ slot, and the current slot is reset to 0.<a href="#section-5.5.5-3" class="pilcr
           </h4>
 <p id="section-5.5.6-1">BBR tracks time for the BBR.max_bw filter window using a virtual
 (non-wall-clock) time tracked by counting the cyclical progression through
-ProbeBW cycles.  Each time through the ProbeBW cycle, one round trip after
-exiting ProbeBW_UP (the point at which the flow has its best chance to measure
-the highest throughput of the cycle), BBR increments BBR.cycle_count, the
-virtual time used by the BBR.max_bw filter window. BBR also increments it one
-round trip after entering ProbeBW_DOWN from Drain or ProbeRTT. In all these
-cases, BBR skips the increment if the delivery rate sample at that point is
-application-limited (see AdaptLongTermModel()). With the two-slot filter
-above, incrementing BBR.cycle_count just shifts the slots, so the counter
-itself does not need to be stored:<a href="#section-5.5.6-1" class="pilcrow">¶</a></p>
+ProbeBW cycles. BBR advances BBR.cycle_count one round trip after exiting
+ProbeBW_UP (when the flow has its best chance to measure the highest throughput
+of the cycle), and one round trip after entering ProbeBW from Drain or
+ProbeRTT, unless the delivery rate sample at that point is application-limited
+(see AdaptLongTermModel()):<a href="#section-5.5.6-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.5.6-2">
 <pre>
   AdvanceMaxBwFilter():
@@ -4756,12 +4711,10 @@ to account for delayed acknowledgements.<a href="#section-5.5.8.2-4" class="pilc
 <a href="#section-5.5.9" class="section-number selfRef">5.5.9. </a><a href="#name-bbrextra_acked" class="section-name selfRef">BBR.extra_acked</a>
           </h4>
 <p id="section-5.5.9-1">BBR.extra_acked is a volume of data that is the estimate of the recent degree
-of aggregation in the network path. For each ACK, the algorithm computes
-a sample of the estimated extra ACKed data beyond the amount of data that
-the sender expected to be ACKed over the timescale of a round trip, given
-the BBR.bw, capped at C.cwnd. It then computes BBR.extra_acked as the
-windowed maximum over 1 round trip until BBR estimates it has filled the pipe
-(BBR.full_bw_reached), and over 10 round trips after that. If the
+of aggregation in the network path. For each ACK, BBR computes the excess ACKed
+data beyond what BBR.bw predicted (capped at C.cwnd), taking the windowed
+maximum over 1 round trip until BBR.full_bw_reached is true and 10 round trips
+afterward. If the
 ACK rate falls below the expected bandwidth, then the algorithm estimates
 an aggregation episode has terminated, and resets the sampling interval to
 start from the current time.<a href="#section-5.5.9-1" class="pilcrow">¶</a></p>
@@ -4829,16 +4782,12 @@ exits Startup and enters Drain (see <a href="#exiting-startup-based-on-packet-lo
             <h5 id="name-probing-for-bandwidth-in-pr">
 <a href="#section-5.5.10.2" class="section-number selfRef">5.5.10.2. </a><a href="#name-probing-for-bandwidth-in-pr" class="section-name selfRef">Probing for Bandwidth In ProbeBW</a>
             </h5>
-<p id="section-5.5.10.2-1">BBR searches for the maximum volume of data that can be sensibly placed in
-flight in the network. A key precondition is that the flow is actually trying
-robustly to find that operating point. To implement this, BBR checks losses from
-the start of ProbeBW_UP until one round trip after the probe ends (while
-BBR.check_probe_loss is true). When a flow is in this window, and the loss rate
-over the past round trip exceeds the queue pressure objective, and the flow is
-not application limited, and has not yet responded to congestion signals from
-the most recent probe, then the flow estimates that the volume of data it
-allowed in flight exceeded what matches the current delivery process on the
-path, and reduces BBR.inflight_longterm:<a href="#section-5.5.10.2-1" class="pilcrow">¶</a></p>
+<p id="section-5.5.10.2-1">To find the maximum safe volume of data in flight, BBR monitors packet loss
+from the start of ProbeBW_UP until one round trip after the probe ends (while
+BBR.check_probe_loss is true). If loss exceeds BBR.LossThresh during this
+window and BBR has not yet responded to the current probe, it reacts once:
+updating BBR.inflight_longterm if not application-limited, and exiting
+ProbeBW_UP if still in it:<a href="#section-5.5.10.2-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.5.10.2-2">
 <pre>
   /* Do loss signals suggest C.inflight was too high? */
@@ -4959,13 +4908,9 @@ delivery process:<a href="#section-5.5.10.3-3" class="pilcrow">¶</a></p>
 <p id="section-5.5.10.3-4">BBR.bw_latest: a 1-round-trip max of delivered bandwidth (RS.delivery_rate).<a href="#section-5.5.10.3-4" class="pilcrow">¶</a></p>
 <p id="section-5.5.10.3-5">BBR.inflight_latest: a 1-round-trip max of delivered volume of data
 (RS.delivered).<a href="#section-5.5.10.3-5" class="pilcrow">¶</a></p>
-<p id="section-5.5.10.3-6">Here a round trip starts at the first loss after the previous round trip
-ended (see NoteLoss()), rather than at BBR.next_round_delivered.
-Upon the ACK at the end of each round that encountered a newly-marked loss,
-the flow updates its model (BBR.bw_shortterm and BBR.inflight_shortterm) as
-follows. The first time this happens after the model was reset,
-BBR.bw_shortterm starts from BBR.max_bw and BBR.inflight_shortterm starts
-from C.cwnd (see InitLowerBounds()):<a href="#section-5.5.10.3-6" class="pilcrow">¶</a></p>
+<p id="section-5.5.10.3-6">At the end of each loss-triggered round trip (started on the first loss in
+NoteLoss()), BBR updates BBR.bw_shortterm and BBR.inflight_shortterm
+(initializing them from BBR.max_bw and C.cwnd via InitLowerBounds() if unset):<a href="#section-5.5.10.3-6" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.5.10.3-7">
 <pre>
       bw_shortterm = max(       bw_latest, BBR.Beta *       BBR.bw_shortterm )
@@ -5161,9 +5106,8 @@ deceleration, and "cruise" to cruising.<a href="#section-5.6.1-2.2.1" class="pil
 to compute BBR.bw.<a href="#section-5.6.1-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-5.6.1-2.6">
-              <p id="section-5.6.1-2.6.1">Volume Cap: the volume values applied as bounds on the BBR.max_inflight value
-to compute C.cwnd. Here 0.85*inflight_longterm is the value returned by
-InflightWithHeadroom().<a href="#section-5.6.1-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-5.6.1-2.6.1">Volume Cap: bounds applied to C.cwnd (0.85*inflight_longterm denotes
+InflightWithHeadroom()).<a href="#section-5.6.1-2.6.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 <p id="section-5.6.1-3">The control behavior can be summarized as follows. Upon processing each ACK,
@@ -5339,12 +5283,9 @@ implementation's initial congestion window (e.g. from <span>[<a href="#RFC6928" 
             <h5 id="name-computing-bbrmax_inflight">
 <a href="#section-5.6.4.2" class="section-number selfRef">5.6.4.2. </a><a href="#name-computing-bbrmax_inflight" class="section-name selfRef">Computing BBR.max_inflight</a>
             </h5>
-<p id="section-5.6.4.2-1">The BBR BBR.max_inflight is the upper bound on the volume of data BBR allows in
-flight. Once BBR estimates it has filled the pipe, this bound is always in
-place, and dominates when all other considerations have been satisfied: the flow
-is not in loss recovery, does not need to probe BBR.min_rtt, and has accumulated
-confidence in its model parameters by receiving enough ACKs to gradually grow
-the current C.cwnd to meet the BBR.max_inflight.<a href="#section-5.6.4.2-1" class="pilcrow">¶</a></p>
+<p id="section-5.6.4.2-1">BBR.max_inflight is the target upper bound on data in flight. Once BBR
+estimates it has filled the pipe, this bound is always enforced and dominates
+when not in loss recovery, ProbeRTT, or still growing C.cwnd toward it.<a href="#section-5.6.4.2-1" class="pilcrow">¶</a></p>
 <p id="section-5.6.4.2-2">On each ACK, BBR calculates the BBR.max_inflight in UpdateMaxInflight()
 as follows:<a href="#section-5.6.4.2-2" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.6.4.2-3">
@@ -5495,14 +5436,10 @@ value that allows pipelining (see <a href="#minimum-cwnd-for-pipelining" class="
             <h5 id="name-cwnd-adjustment-mechanism">
 <a href="#section-5.6.4.6" class="section-number selfRef">5.6.4.6. </a><a href="#name-cwnd-adjustment-mechanism" class="section-name selfRef">cwnd Adjustment Mechanism</a>
             </h5>
-<p id="section-5.6.4.6-1">The network path and traffic traveling over it can make sudden dramatic changes.
-To adapt to these changes smoothly and robustly, and reduce packet losses in
-such cases, BBR uses a conservative strategy. Once BBR estimates it has filled
-the pipe, when C.cwnd is above the BBR.max_inflight derived from BBR's path
-model, BBR cuts C.cwnd immediately to the BBR.max_inflight. When C.cwnd is below
-BBR.max_inflight, BBR raises C.cwnd gradually and cautiously, increasing C.cwnd
-by no more than the amount of data acknowledged (cumulatively or selectively)
-upon each ACK.<a href="#section-5.6.4.6-1" class="pilcrow">¶</a></p>
+<p id="section-5.6.4.6-1">To adapt smoothly to path changes, once BBR estimates it has filled the pipe it
+immediately cuts C.cwnd to BBR.max_inflight if C.cwnd exceeds it; when below
+BBR.max_inflight, BBR raises C.cwnd by at most the newly acknowledged data per
+ACK.<a href="#section-5.6.4.6-1" class="pilcrow">¶</a></p>
 <p id="section-5.6.4.6-2">Specifically, on each ACK that acknowledges "RS.newly_acked" packets as newly
 acknowledged, BBR runs the following SetCwnd() steps to update C.cwnd:<a href="#section-5.6.4.6-2" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.6.4.6-3">
