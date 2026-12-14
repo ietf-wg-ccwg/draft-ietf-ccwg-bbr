@@ -5,9 +5,9 @@
 CCWG                                                    N. Cardwell, Ed.
 Internet-Draft                                             I. Swett, Ed.
 Intended status: Experimental                                     Google
-Expires: 30 May 2027                                      J. Beshay, Ed.
+Expires: 17 June 2027                                     J. Beshay, Ed.
                                                                     Meta
-                                                        26 November 2026
+                                                        14 December 2026
 
 
                          BBR Congestion Control
@@ -57,7 +57,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 30 May 2027.
+   This Internet-Draft will expire on 17 June 2027.
 
 Copyright Notice
 
@@ -4270,7 +4270,8 @@ A.8.  Exiting PROBE_DOWN on Inflight
 
    1.  Wait until the connection transitions to PROBE_DOWN.
 
-   2.  Verify that BBR.pacing_gain is set to 0.90.
+   2.  Verify that BBR.pacing_gain is set to BBR.ProbeBWDownPacingGain
+       (0.90).
 
    3.  Track C.inflight and InflightWithHeadroom().
 
@@ -4483,8 +4484,8 @@ A.21.  Handling Loss During PROBE_UP After inflight_longterm is Set
        bandwidth plateau.
 
    4.  Verify that the loss causes HandleInflightTooHigh() to execute,
-       setting BBR.inflight_longterm to max(RS.tx_in_flight, BBR.Beta *
-       TargetInflight()).
+       setting BBR.inflight_longterm to max(rate_sample.tx_in_flight,
+       BBR.Beta * TargetInflight()).
 
    5.  Verify the connection aborts PROBE_UP and immediately transitions
        to PROBE_DOWN.
