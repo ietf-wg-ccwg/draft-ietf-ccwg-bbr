@@ -2919,10 +2919,8 @@ UpdateWindowedMaxFilter() can be implemented using Kathleen Nichols' algorithm
 for tracking the minimum/maximum value of a data stream over some measurement
 window. The description of the algorithm and a sample implementation are
 available in Linux {{KN_FILTER}}. Since BBR.MaxBwFilterLen is 2, a simpler
-option is two slots holding the previous and current cycle maxima (BBR.max_bw
-is the larger of the two). With this filter, BBR.cycle_count only needs to be
-tracked with a single bit, to select the current slot: advancing it flips the
-bit and resets the new current slot to 0.
+option is two slots, one per ProbeBW cycle, indexed by a single bit of
+BBR.cycle_count (clearing the new slot when it advances).
 
 
 ### Tracking Time for the BBR.max_bw Max Filter {#tracking-time-for-the-bbrmaxbw-max-filter}
