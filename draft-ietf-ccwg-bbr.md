@@ -437,6 +437,9 @@ together as a unit, e.g., to amortize per-packet transmission overheads.
 BBR.pacing_gain: The dynamic gain factor used to scale BBR.bw to produce
 C.pacing_rate.
 
+BBR.has_seen_rtt: A boolean recording whether BBR has seen a valid RTT sample
+(C.srtt > 0) for initializing C.pacing_rate.
+
 BBR.StartupPacingGain: A constant specifying the minimum gain value for
 calculating the pacing rate that will allow the sending rate to double each
 round (4 \* ln(2) ~= 2.77) {{BBRStartupPacingGain}}; used in
@@ -456,7 +459,7 @@ BBR.ProbeBWUpPacingGain: A constant specifying the pacing gain value used
 in ProbeBW_UP (1.25).
 
 BBR.PacingMarginPercent: The static discount factor of 1% used to scale BBR.bw
-to produce C.pacing_rate.
+(or the initial nominal bandwidth) to produce C.pacing_rate.
 
 
 ## cwnd State and Parameters {#cwnd-state-and-parameters}
@@ -1202,7 +1205,7 @@ are being retransmitted.
 C.min_rtt: The minimum observed RTT over the lifetime of the connection.
 
 C.srtt: The smoothed RTT, an exponentially weighted moving average of the
-observed RTT of the connection.
+observed RTT samples of the connection, or 0 before any sample is observed.
 
 ##### Per-packet (P) state {#per-packet-p-state}
 
@@ -1753,6 +1756,7 @@ steps:
     BBR.extra_acked_interval_start = Now()
     BBR.extra_acked_delivered = 0
     BBR.full_bw_reached = false
+    BBR.has_seen_rtt = false
     BBR.inflight_longterm = Infinity
     BBR.probe_up_acked_per_inc = Infinity
     BBR.bw_probe_up_acked = 0
@@ -3540,44 +3544,73 @@ of the most recent packet size and the current pacing rate, as follows:
   C.next_send_time = C.next_send_time + pacing_delay
 ~~~~
 
-To adapt to the bottleneck, in general BBR sets the pacing rate to be
-proportional to bw, with a dynamic gain, or scaling factor of proportionality,
-called pacing_gain.
+To adapt to the bottleneck, BBR generally sets C.pacing_rate proportional to
+BBR.bw, scaled by a dynamic gain, BBR.pacing_gain. To drive toward lower queues
+and latency while maintaining high utilization, BBR discounts rates by
+BBR.PacingMarginPercent (1), aiming to pace 1% below BBR.bw on average. BBR
+converts a bandwidth and pacing gain into a pacing rate as follows:
 
-When a BBR flow starts it has no bw estimate (bw is 0). So in this case it
-sets an initial pacing rate based on the transport sender implementation's
-initial congestion window ("C.InitialCwnd", e.g. from {{RFC6928}}), the
-initial C.srtt after the first non-zero RTT sample, and the initial pacing_gain:
+~~~~
+  BwToPacingRate(bw, pacing_gain):
+    return pacing_gain * bw * (100 - BBR.PacingMarginPercent) / 100
+~~~~
+
+When a BBR flow starts, it has no BBR.bw estimate, and thus BBR.bw is 0.
+OnInit() calls InitPacingRate() to set an
+initial pacing rate from C.cwnd (initially C.InitialCwnd, e.g., from
+{{RFC6928}}), an RTT estimate, and BBR.StartupPacingGain. If an RTT sample is
+available (C.srtt > 0, e.g., from a handshake before OnInit()),
+InitPacingRate() uses C.srtt and sets BBR.has_seen_rtt to true. Otherwise
+(C.srtt is 0, e.g., before any ACK or when handshake retransmissions prevent an
+unambiguous RTT sample), it uses a 1ms default RTT and leaves BBR.has_seen_rtt
+false. This 1ms default RTT strikes a balance: it avoids artificially
+throttling initial transmissions when RTT > 1ms, at the cost of doing so when
+RTT < 1ms. InitPacingRate() is defined as follows:
 
 ~~~~
   InitPacingRate():
-    nominal_bandwidth = C.InitialCwnd / (C.srtt ? C.srtt : 1ms)
-    C.pacing_rate =  BBR.StartupPacingGain * nominal_bandwidth
+    if (C.srtt > 0)
+      rtt = C.srtt
+      BBR.has_seen_rtt = true
+    else
+      rtt = 1ms
+    nominal_bw = C.cwnd / rtt
+    C.pacing_rate = BwToPacingRate(nominal_bw, BBR.StartupPacingGain)
 ~~~~
 
-After initialization, on each data ACK BBR updates its pacing rate to be
-proportional to bw, as long as it estimates that it has filled the pipe
-(BBR.full_bw_reached is true; see the "Startup" section for details), or
-doing so increases the pacing rate. Limiting the pacing rate updates in this way
-helps the connection probe robustly for bandwidth until it estimates it has
-reached its full available bandwidth ("filled the pipe"). In particular,
-this prevents the pacing rate from being reduced when the connection has only
-seen application-limited bandwidth samples. BBR updates the pacing rate on each
-ACK by executing the SetPacingRate() step as follows:
+After initialization, on each ACK BBR runs SetPacingRate(), which calls
+SetPacingRateWithGain(BBR.pacing_gain). If BBR.has_seen_rtt is false when the
+first RTT sample arrives (C.srtt > 0), SetPacingRateWithGain() calls
+InitPacingRate() once to set BBR.has_seen_rtt to true and replace the 1ms-based
+rate with one calibrated to C.srtt. This lowers C.pacing_rate when C.srtt > 1ms
+(preventing excessive rates during Startup and for application-limited flows
+that never fill the pipe) and raises it when C.srtt < 1ms. Scaling
+C.cwnd / C.srtt by BBR.StartupPacingGain (rather than 1.0) keeps C.pacing_rate
+high enough in Startup to use the growing C.cwnd and double the sending rate in
+the next round trip, even when the first ACK acknowledges only a small portion
+of the initial flight. (In UpdateControlParameters(), SetPacingRate() runs
+before SetCwnd(), so without prior loss recovery, C.cwnd is still
+C.InitialCwnd.)
+
+SetPacingRateWithGain() then sets C.pacing_rate proportional to BBR.bw if BBR
+estimates it has filled the pipe (BBR.full_bw_reached is true; see {{startup}})
+or if doing so increases C.pacing_rate. Once BBR.has_seen_rtt is true, this
+lets BBR probe robustly for its full available bandwidth, preventing
+C.pacing_rate from being reduced when the flow has seen only
+application-limited bandwidth samples. SetPacingRateWithGain() and
+SetPacingRate() are defined as follows:
 
 ~~~~
   SetPacingRateWithGain(pacing_gain):
-    rate = pacing_gain * bw * (100 - BBR.PacingMarginPercent) / 100
+    rate = BwToPacingRate(BBR.bw, pacing_gain)
+    if (!BBR.has_seen_rtt && C.srtt > 0)
+      InitPacingRate()
     if (BBR.full_bw_reached || rate > C.pacing_rate)
       C.pacing_rate = rate
 
   SetPacingRate():
-    SetPacingRateWithGain(C.pacing_gain)
+    SetPacingRateWithGain(BBR.pacing_gain)
 ~~~~
-
-To help drive the network toward lower queues and low latency while maintaining
-high utilization, the BBR.PacingMarginPercent constant of 1 aims to cause
-BBR to pace at 1% below the bw, on average.
 
 
 ### Send Quantum: C.send_quantum {#send-quantum-bbrsendquantum}
