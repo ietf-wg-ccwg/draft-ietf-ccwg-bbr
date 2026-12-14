@@ -4434,9 +4434,10 @@ A.18.  Handling Spurious Fast Recovery
        packet was delivered and the retransmission was spurious), verify
        HandleSpuriousLossDetection() restores the saved parameters.
 
-   4.  Ensure the connection returns to probing for bandwidth: to
-       STARTUP if the loss ended STARTUP, or to PROBE_REFILL (followed
-       by PROBE_UP after one round trip) if the loss ended PROBE_UP.
+   4.  Ensure the connection returns to probing for bandwidth, if
+       appropriate: to STARTUP if the loss ended STARTUP, or to
+       PROBE_REFILL (followed by PROBE_UP after one round trip) if the
+       loss ended PROBE_UP.
 
 A.19.  Handling Spurious RTO Recovery
 
@@ -4456,9 +4457,10 @@ A.19.  Handling Spurious RTO Recovery
        packet was delivered and the retransmission was spurious), verify
        HandleSpuriousLossDetection() restores the saved parameters.
 
-   4.  Ensure the connection returns to probing for bandwidth: to
-       STARTUP if the loss ended STARTUP, or to PROBE_REFILL (followed
-       by PROBE_UP after one round trip) if the loss ended PROBE_UP.
+   4.  Ensure the connection returns to probing for bandwidth, if
+       appropriate: to STARTUP if the loss ended STARTUP, or to
+       PROBE_REFILL (followed by PROBE_UP after one round trip) if the
+       loss ended PROBE_UP.
 
 A.20.  Entering and Exiting PROBE_RTT During STARTUP
 
