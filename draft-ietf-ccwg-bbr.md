@@ -2920,8 +2920,9 @@ for tracking the minimum/maximum value of a data stream over some measurement
 window. The description of the algorithm and a sample implementation are
 available in Linux {{KN_FILTER}}. Since BBR.MaxBwFilterLen is 2, a simpler
 option is two slots holding the previous and current cycle maxima (BBR.max_bw
-is the larger of the two); advancing BBR.cycle_count shifts current into
-previous and resets current to 0, so no explicit counter is needed.
+is the larger of the two). With this filter, BBR.cycle_count only needs to be
+tracked with a single bit, to select the current slot: advancing it flips the
+bit and resets the new current slot to 0.
 
 
 ### Tracking Time for the BBR.max_bw Max Filter {#tracking-time-for-the-bbrmaxbw-max-filter}
