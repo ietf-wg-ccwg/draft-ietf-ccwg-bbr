@@ -4142,7 +4142,7 @@ data so that it exits STARTUP and naturally gets to the specified phase.
    `ProbeBW_UP`, verify `BBR.undo_state` records that prior state.
 3. Once the transport protocol detects the loss was spurious (e.g., via TCP DSACK or QUIC packet numbers indicating the original packet was delivered and the retransmission was spurious), verify
    `HandleSpuriousLossDetection()` restores the saved parameters.
-4. Ensure the connection returns to probing for bandwidth: to STARTUP if
+4. Ensure the connection returns to probing for bandwidth, if appropriate: to STARTUP if
    the loss ended STARTUP, or to PROBE_REFILL (followed by PROBE_UP after one
    round trip) if the loss ended PROBE_UP.
 
@@ -4158,7 +4158,7 @@ data so that it exits STARTUP and naturally gets to the specified phase.
    `ProbeBW_UP`, verify `BBR.undo_state` records that prior state.
 3. Once the transport protocol detects the loss was spurious (e.g., via TCP DSACK or QUIC packet numbers indicating the original packet was delivered and the retransmission was spurious), verify
    `HandleSpuriousLossDetection()` restores the saved parameters.
-4. Ensure the connection returns to probing for bandwidth: to STARTUP if
+4. Ensure the connection returns to probing for bandwidth, if appropriate: to STARTUP if
    the loss ended STARTUP, or to PROBE_REFILL (followed by PROBE_UP after one
    round trip) if the loss ended PROBE_UP.
 
