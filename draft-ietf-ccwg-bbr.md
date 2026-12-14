@@ -4025,7 +4025,7 @@ data so that it exits STARTUP and naturally gets to the specified phase.
 ## Exiting PROBE_DOWN on Inflight
 
 1. Wait until the connection transitions to PROBE_DOWN.
-2. Verify that `BBR.pacing_gain` is set to 0.90.
+2. Verify that `BBR.pacing_gain` is set to `BBR.ProbeBWDownPacingGain` (0.90).
 3. Track `C.inflight` and `InflightWithHeadroom()`.
 4. Wait for the queue to drain and `C.inflight` to fall below or equal to
    both `InflightWithHeadroom()` and the estimated BDP based on `BBR.max_bw`,
@@ -4181,7 +4181,7 @@ data so that it exits STARTUP and naturally gets to the specified phase.
    plateau.
 4. Verify that the loss causes `HandleInflightTooHigh()` to execute, setting
    `BBR.inflight_longterm` to
-   `max(RS.tx_in_flight, BBR.Beta * TargetInflight())`.
+   `max(rate_sample.tx_in_flight, BBR.Beta * TargetInflight())`.
 5. Verify the connection aborts PROBE_UP and immediately transitions to
    PROBE_DOWN.
 
