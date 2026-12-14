@@ -5,9 +5,9 @@
 CCWG                                                    N. Cardwell, Ed.
 Internet-Draft                                             I. Swett, Ed.
 Intended status: Experimental                                     Google
-Expires: 10 June 2027                                     J. Beshay, Ed.
+Expires: 17 June 2027                                     J. Beshay, Ed.
                                                                     Meta
-                                                         7 December 2026
+                                                        14 December 2026
 
 
                          BBR Congestion Control
@@ -57,7 +57,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 10 June 2027.
+   This Internet-Draft will expire on 17 June 2027.
 
 Copyright Notice
 
@@ -4230,10 +4230,10 @@ A.2.  Exiting STARTUP on Loss When Application-Limited
 
    4.  Verify that CheckStartupHighLoss() observes the high loss rate.
 
-   5.  Verify the connection sets BBR.full_bw_now and
-       BBR.full_bw_reached to true, exits STARTUP, and transitions to
-       DRAIN, demonstrating that loss triggers the end of STARTUP even
-       when bandwidth samples are application-limited.
+   5.  Verify the connection sets BBR.full_bw_reached to true, exits
+       STARTUP, and transitions to DRAIN, demonstrating that loss
+       triggers the end of STARTUP even when bandwidth samples are
+       application-limited.
 
 A.3.  Exiting DRAIN Based on Inflight
 
@@ -4252,17 +4252,19 @@ A.4.  Exiting DRAIN Based on Time
 
    1.  Start a flow and transition it from STARTUP to DRAIN.
 
-   2.  Decrease the available bandwidth by 10% upon entering DRAIN to
-       simulate an over-estimation of the available bandwidth.
+   2.  Decrease the available bandwidth by a large enough amount (e.g.,
+       50%) upon entering DRAIN to simulate an over-estimation of the
+       available bandwidth.
 
    3.  Ensure C.inflight remains higher than Inflight(1.0) for several
        round trips.
 
    4.  Track BBR.drain_start_round and current BBR.round_count.
 
-   5.  Verify that after 3 round trips in DRAIN, the connection exits
-       DRAIN and transitions to PROBE_BW even though C.inflight has not
-       reached the target BDP.
+   5.  Verify that after more than 3 round trips in DRAIN
+       (BBR.round_count > BBR.drain_start_round + 3), the connection
+       exits DRAIN and transitions to PROBE_BW even though C.inflight
+       has not reached the target BDP.
 
 A.5.  Exiting PROBE_UP on Bandwidth Plateau
 
@@ -4306,19 +4308,21 @@ A.7.  Never Exiting PROBE_UP (or STARTUP) When Application-Limited With
 
    3.  Verify that as long as there is no loss and the rounds are
        application-limited, the connection stays in PROBE_UP (or
-       STARTUP) indefinitely.
+       STARTUP) until BBR.min_rtt expires and the connection enters
+       PROBE_RTT.
 
 A.8.  Exiting PROBE_DOWN on Inflight
 
    1.  Wait until the connection transitions to PROBE_DOWN.
 
-   2.  Verify that BBR.pacing_gain is set to BBR.ProbeDownPacingGain
+   2.  Verify that BBR.pacing_gain is set to BBR.ProbeBWDownPacingGain
        (0.90).
 
    3.  Track C.inflight and InflightWithHeadroom().
 
    4.  Wait for the queue to drain and C.inflight to fall below or equal
-       to both InflightWithHeadroom() and Inflight(1.0).
+       to both InflightWithHeadroom() and the estimated BDP based on
+       BBR.max_bw, plus the quantization budget.
 
    5.  Verify the connection transitions to PROBE_CRUISE.
 
@@ -4327,8 +4331,8 @@ A.9.  Exiting PROBE_DOWN After Max Time
    1.  Wait until the connection transitions to PROBE_DOWN.
 
    2.  Prevent C.inflight from dropping below InflightWithHeadroom() by
-       decreasing the available bandwidth by 10% upon entering
-       PROBE_DOWN.
+       decreasing the available bandwidth by a large enough amount
+       (e.g., 50%) upon entering PROBE_DOWN.
 
    3.  Verify that after BBR.bw_probe_wait time elapses,
        IsTimeToProbeBW() returns true.
@@ -4422,11 +4426,12 @@ A.15.  Correctly Managing Sub-Packet BDPs
 
    2.  Wait until the connection transitions to PROBE_BW.
 
-   3.  Verify that BBR.MinPipeCwnd (4 packets) acts as a floor for
-       C.cwnd.
+   3.  Verify that C.cwnd does not drop below the larger of
+       BBR.MinPipeCwnd (4 packets) and BBR.offload_budget (e.g., 6
+       packets for TCP, since C.send_quantum is at least 2 packets).
 
    4.  Ensure the pacing rate correctly matches the low bandwidth, while
-       the 4-packet cwnd allows for delayed ACKs without stalling the
+       this cwnd floor allows for delayed ACKs without stalling the
        pipeline.
 
 A.16.  Increasing Bandwidth 10x and Ensuring Full Bandwidth is Reached
@@ -4491,8 +4496,10 @@ A.19.  Handling Spurious Fast Recovery
        packet was delivered and the retransmission was spurious), verify
        HandleSpuriousLossDetection() restores the saved parameters.
 
-   4.  Ensure the connection seamlessly returns to its previous state
-       (e.g., PROBE_UP).
+   4.  Ensure the connection returns to probing for bandwidth, if
+       appropriate: to STARTUP if the loss ended STARTUP, or to
+       PROBE_REFILL (followed by PROBE_UP after one round trip) if the
+       loss ended PROBE_UP.
 
 A.20.  Handling Spurious RTO Recovery
 
@@ -4512,8 +4519,10 @@ A.20.  Handling Spurious RTO Recovery
        packet was delivered and the retransmission was spurious), verify
        HandleSpuriousLossDetection() restores the saved parameters.
 
-   4.  Ensure the connection seamlessly returns to its previous state
-       (e.g., PROBE_UP).
+   4.  Ensure the connection returns to probing for bandwidth, if
+       appropriate: to STARTUP if the loss ended STARTUP, or to
+       PROBE_REFILL (followed by PROBE_UP after one round trip) if the
+       loss ended PROBE_UP.
 
 A.21.  Entering and Exiting PROBE_RTT During STARTUP
 
@@ -4539,7 +4548,8 @@ A.22.  Handling Loss During PROBE_UP After inflight_longterm is Set
        bandwidth plateau.
 
    4.  Verify that the loss causes HandleInflightTooHigh() to execute,
-       scaling down BBR.inflight_longterm based on BBR.Beta.
+       setting BBR.inflight_longterm to max(rate_sample.tx_in_flight,
+       BBR.Beta * TargetInflight()).
 
    5.  Verify the connection aborts PROBE_UP and immediately transitions
        to PROBE_DOWN.
