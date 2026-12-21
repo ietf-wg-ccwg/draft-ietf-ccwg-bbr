@@ -1864,6 +1864,12 @@ forms, but the BBR.cwnd_gain bounds any queue to (BBR.cwnd_gain - 1) \* estimate
 which is approximately (2 - 1) \* estimated_BDP = estimated_BDP.
 The immediately following Drain state is designed to quickly drain that queue.
 
+In the first few rounds of Startup, flights are shorter than a round trip, so
+BBR.max_bw grows slowly and BBR.extra_acked drives much of the C.cwnd growth
+({{bbrextraacked}}). Once transmissions span a full round trip, the sending
+rate doubles each round. How quickly this happens depends on C.InitialCwnd
+({{BBRStartupPacingGain}}).
+
 During Startup, BBR estimates whether the pipe is full using two estimators.
 The first looks for a plateau in the BBR.max_bw estimate. The second looks
 for packet loss. The following subsections discuss these estimators.
@@ -3115,6 +3121,13 @@ The BBR.extra_acked thus reflects the recently-measured magnitude of data
 and ACK aggregation effects such as batching and slotting at shared-medium
 L2 hops (wifi, cellular, DOCSIS), as well as end-host offload mechanisms
 (TSO, GSO, LRO, GRO), and end host or middlebox ACK decimation/thinning.
+
+BBR.extra_acked also helps whenever flights are shorter than a round trip
+(e.g., in early Startup or after restarting from idle), even without path
+aggregation. Because rate samples include the idle gaps between flights,
+BBR.bw underestimates the sending rate and ACKs arrive faster than BBR.bw;
+BBR.extra_acked captures this excess so C.cwnd does not limit sending while
+BBR.bw catches up.
 
 Note that when the sender has requested reduced ACK frequency (see
 {{impact-of-changing-ack-frequency}}), the resulting infrequent ACKs can
