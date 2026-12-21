@@ -2356,14 +2356,14 @@ as follows:
 
   IsRenoCoexistenceProbeTime():
     /* Estimated BDP, in packets: */
-    reno_rounds = min(Inflight(1.0), C.cwnd) / C.SMSS
+    reno_rounds = TargetInflight() / C.SMSS
     rounds = min(reno_rounds, 63)
     return BBR.rounds_since_probe_up >= rounds
 
   /* How much data do we want in flight?
    * Our estimated BDP, unless congestion cut C.cwnd. */
   TargetInflight()
-    return min(BBR.bdp, C.cwnd)
+    return min(Inflight(1.0), C.cwnd)
 ~~~~
 
 
