@@ -5,9 +5,9 @@
 CCWG                                                    N. Cardwell, Ed.
 Internet-Draft                                             I. Swett, Ed.
 Intended status: Experimental                                     Google
-Expires: 10 June 2027                                     J. Beshay, Ed.
+Expires: 24 June 2027                                     J. Beshay, Ed.
                                                                     Meta
-                                                         7 December 2026
+                                                        21 December 2026
 
 
                          BBR Congestion Control
@@ -57,7 +57,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 10 June 2027.
+   This Internet-Draft will expire on 24 June 2027.
 
 Copyright Notice
 
@@ -2346,14 +2346,14 @@ Table of Contents
 
      IsRenoCoexistenceProbeTime():
        /* Estimated BDP, in packets: */
-       reno_rounds = min(Inflight(1.0), C.cwnd) / C.SMSS
+       reno_rounds = TargetInflight() / C.SMSS
        rounds = min(reno_rounds, 63)
        return BBR.rounds_since_probe_up >= rounds
 
      /* How much data do we want in flight?
       * Our estimated BDP, unless congestion cut C.cwnd. */
      TargetInflight()
-       return min(BBR.bdp, C.cwnd)
+       return min(Inflight(1.0), C.cwnd)
 
 5.3.3.9.  ProbeBW Algorithm Details
 
