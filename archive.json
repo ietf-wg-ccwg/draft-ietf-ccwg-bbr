@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-15T18:42:50.043858+00:00",
+  "timestamp": "2026-12-22T05:50:05.005675+00:00",
   "repo": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
   "labels": [
     {
@@ -10985,15 +10985,15 @@
       "authorAssociation": "CONTRIBUTOR",
       "assignees": [],
       "labels": [],
-      "body": "- `IsRenoCoexistenceProbeTime()`: count rounds in packets, using `min(Inflight(1.0), C.cwnd) / C.SMSS` like Linux.\n- `IsTimeToCruise()`: replace the two-argument `Inflight()` call with `QuantizationBudget(BBR.max_bw * BBR.min_rtt)`.\n- `OnEnterRTO()`: use `C.inflight + C.SMSS` instead of `C.inflight + 1`.\n- Define `InLossRecovery()`.\n- `BBR.DrainPacingGain`: use `BBR.DefaultCwndGain` instead of the reference anchor.\n\nI left the second `SaveCwnd()` call on RTO as is. With #131 it's still needed for a second RTO in the same episode.\n\nThe `SetPacingRate()` fix is now covered by #148.\n\nPart of #140\n",
+      "body": "- `IsRenoCoexistenceProbeTime()`: count rounds in packets using `TargetInflight()`, which is now based on `Inflight(1.0)` like Linux.\n- `IsTimeToCruise()`: replace the two-argument `Inflight()` call with `QuantizationBudget(BBR.max_bw * BBR.min_rtt)`.\n- `OnEnterRTO()`: use `C.inflight + C.SMSS` instead of `C.inflight + 1`.\n- Define `InLossRecovery()`.\n- `BBR.DrainPacingGain`: use `BBR.DefaultCwndGain` instead of the reference anchor.\n\nI left the second `SaveCwnd()` call on RTO as is. With #131 it's still needed for a second RTO in the same episode.\n\nThe `SetPacingRate()` fix is now covered by #148.\n\nPart of #140\n\n",
       "createdAt": "2026-11-26T00:13:45Z",
-      "updatedAt": "2026-12-14T21:54:47Z",
+      "updatedAt": "2026-12-21T18:39:00Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "0dce70dbc0c087e47501b36a7d131a14ade019fc",
       "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "headRefName": "jb_pseudocode_fixes",
-      "headRefOid": "0fbf202a54be69b5ec74d3e82ea76fab32cc00be",
+      "headRefOid": "3e6966353e1705a94a2352d676e6418da0a47231",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
@@ -11049,6 +11049,86 @@
               "body": "Bypassing `BDPMultiple()` here drops the `if (BBR.min_rtt == Infinity) return C.InitialCwnd` guard. If a connection ever reaches `ProbeBW_DOWN` without a valid RTT sample (e.g., all early packets retransmitted without timestamps, exiting Startup on loss and Drain after 3 rounds), `BBR.max_bw * BBR.min_rtt` becomes `0 * Infinity` or `Infinity` (or overflows in integer math). Letting `BDPMultiple()` / `Inflight()` take `bw` like Linux (`bbr3_bdp(sk, bw, gain)` / `bbr3_inflight(sk, bw, gain)`)\u2014or keeping a `BBR.min_rtt == Infinity` guard here\u2014would avoid that edge case.",
               "createdAt": "2026-12-14T21:54:47Z",
               "updatedAt": "2026-12-14T21:54:47Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABgDvvkw",
+          "commit": {
+            "abbreviatedOid": "0fbf202"
+          },
+          "author": "jbeshay",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-21T18:37:02Z",
+          "updatedAt": "2026-12-21T18:37:02Z",
+          "comments": [
+            {
+              "originalPosition": 44,
+              "body": "Dropped this change, thanks!",
+              "createdAt": "2026-12-21T18:37:02Z",
+              "updatedAt": "2026-12-21T18:37:02Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABgDvwow",
+          "commit": {
+            "abbreviatedOid": "0fbf202"
+          },
+          "author": "jbeshay",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-21T18:37:03Z",
+          "updatedAt": "2026-12-21T18:37:04Z",
+          "comments": [
+            {
+              "originalPosition": 34,
+              "body": "Good catch. We can pick this up separately.",
+              "createdAt": "2026-12-21T18:37:04Z",
+              "updatedAt": "2026-12-21T18:37:04Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABgDvxdQ",
+          "commit": {
+            "abbreviatedOid": "0fbf202"
+          },
+          "author": "jbeshay",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-21T18:37:05Z",
+          "updatedAt": "2026-12-21T18:37:05Z",
+          "comments": [
+            {
+              "originalPosition": 5,
+              "body": "Good catch. This needs a decision on whether the Startup loss exit should only count fast recovery, like Linux. We can pick this up separately.",
+              "createdAt": "2026-12-21T18:37:05Z",
+              "updatedAt": "2026-12-21T18:37:05Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABgDwmIg",
+          "commit": {
+            "abbreviatedOid": "0fbf202"
+          },
+          "author": "jbeshay",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-21T18:38:00Z",
+          "updatedAt": "2026-12-21T18:38:00Z",
+          "comments": [
+            {
+              "originalPosition": 25,
+              "body": "Good idea, updated TargetInflight() and use it here.",
+              "createdAt": "2026-12-21T18:38:00Z",
+              "updatedAt": "2026-12-21T18:38:00Z"
             }
           ]
         }
@@ -11301,7 +11381,7 @@
       "labels": [],
       "body": "- Spurious recovery tests: after the undo, the connection goes back to STARTUP, or to PROBE_REFILL and then PROBE_UP.\n- STARTUP loss exit: only `BBR.full_bw_reached` is set.\n- PROBE_DOWN: use `BBR.ProbeBWDownPacingGain` instead of the undefined `BBR.ProbeDownPacingGain`, and describe the exit target in words.\n- Use bigger bandwidth drops (e.g., 50%) in the Drain and PROBE_DOWN time-exit tests. 10% may not keep inflight above the target.\n- Drain time exit: more than 3 round trips.\n- Sub-packet BDP: the cwnd floor also includes the offload budget (6 packets for TCP).\n- App-limited PROBE_UP lasts until the next PROBE_RTT, not indefinitely.\n- Spell out the Beta floor in the PROBE_UP loss test.\n- Code formatting in the STARTUP plateau test.\n\nCloses #137\nPart of #141\n\n",
       "createdAt": "2026-11-26T00:13:50Z",
-      "updatedAt": "2026-12-14T21:58:44Z",
+      "updatedAt": "2026-12-21T18:30:05Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "0dce70dbc0c087e47501b36a7d131a14ade019fc",
@@ -11380,15 +11460,15 @@
       "authorAssociation": "CONTRIBUTOR",
       "assignees": [],
       "labels": [],
-      "body": "Antonio pointed out in #138 that extra_acked does a lot of the work in early Startup, even without ACK aggregation.\n- Explain that extra_acked matters whenever packets aren't spread over the full round trip, e.g., in early Startup or when restarting from idle.\n- Add a short note on the early Startup rounds, and that a larger initial cwnd lets flights cover the round trip sooner.\n\nCloses #138\n",
+      "body": "Antonio pointed out in #138 that extra_acked does a lot of the work in early Startup, even without ACK aggregation.\n- Explain that extra_acked matters whenever packets aren't spread over the full round trip, e.g., in early Startup or when restarting from idle.\n- Add a short note on the early Startup rounds, and that their speed depends on the initial cwnd.\n\nCloses #138\n\n",
       "createdAt": "2026-12-07T18:22:55Z",
-      "updatedAt": "2026-12-14T21:58:18Z",
+      "updatedAt": "2026-12-21T18:36:39Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "38766e7fcf69afa956fe0251dcd4c838c95e1399",
       "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "headRefName": "jb_extra_acked_startup",
-      "headRefOid": "27685cacf164f763222accad4e034d9c58101b6e",
+      "headRefOid": "cb30de2401d2aeca7f739922b5a3025c425b3b6e",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
@@ -11433,6 +11513,79 @@
               "updatedAt": "2026-12-14T21:58:18Z"
             }
           ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABgAefKw",
+          "commit": {
+            "abbreviatedOid": "27685ca"
+          },
+          "author": "gorryfair",
+          "authorAssociation": "NONE",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-21T15:16:33Z",
+          "updatedAt": "2026-12-21T15:16:34Z",
+          "comments": [
+            {
+              "originalPosition": 11,
+              "body": "To me, this does look better, but still I am unsure an IETF PS could say that the initial window \"is up to the transport protocol\", can we cut the text or rephrase \", which is up to the transport protocol\"?",
+              "createdAt": "2026-12-21T15:16:34Z",
+              "updatedAt": "2026-12-21T15:16:34Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABgDonrQ",
+          "commit": {
+            "abbreviatedOid": "cb30de2"
+          },
+          "author": "jbeshay",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-21T18:28:58Z",
+          "updatedAt": "2026-12-21T18:28:58Z",
+          "comments": [
+            {
+              "originalPosition": 11,
+              "body": "Thanks @gorryfair, I've cut that sentence. Also applied Ian's suggestion here.",
+              "createdAt": "2026-12-21T18:28:58Z",
+              "updatedAt": "2026-12-21T18:28:58Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABgDopCA",
+          "commit": {
+            "abbreviatedOid": "cb30de2"
+          },
+          "author": "jbeshay",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-21T18:29:00Z",
+          "updatedAt": "2026-12-21T18:29:00Z",
+          "comments": [
+            {
+              "originalPosition": 26,
+              "body": "Applied with a small tweak, thanks!",
+              "createdAt": "2026-12-21T18:29:00Z",
+              "updatedAt": "2026-12-21T18:29:00Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABgDva3Q",
+          "commit": {
+            "abbreviatedOid": "cb30de2"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-21T18:36:39Z",
+          "updatedAt": "2026-12-21T18:36:39Z",
+          "comments": []
         }
       ]
     },
@@ -11535,24 +11688,26 @@
       "id": "PR_kwDOL3MllM8AAAABU-uiXA",
       "title": "Add parameter type annotations to all pseudocode functions",
       "url": "https://github.com/ietf-wg-ccwg/draft-ietf-ccwg-bbr/pull/149",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "nealcardwell",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "Several pseudocode functions taking Packet parameters already included\nparameter type annotations (e.g., OnPacketSent(Packet P),\nUpdateRateSample(Packet P), IsNewestPacket(Packet P),\nHandleLostPacket(Packet P)), while the remaining parameterized\npseudocode functions omitted type annotations on some or all of their\nformal parameters.\n\nAdd consistent parameter type annotations to all remaining formal\nparameters in draft-ietf-ccwg-bbr.md:\n\n- HasElapsedInPhase(interval) -> HasElapsedInPhase(float interval)\n- IsInflightTooHigh(rate_sample) ->\n  IsInflightTooHigh(RateSample rate_sample)\n- HandleInflightTooHigh(rate_sample) ->\n  HandleInflightTooHigh(RateSample rate_sample)\n- InflightAtLoss(rate_sample, Packet P) ->\n  InflightAtLoss(RateSample rate_sample, Packet P)\n- SetPacingRateWithGain(pacing_gain) ->\n  SetPacingRateWithGain(float pacing_gain)\n- BDPMultiple(gain) -> BDPMultiple(float gain)\n- QuantizationBudget(inflight_cap) ->\n  QuantizationBudget(int inflight_cap)\n- Inflight(gain) -> Inflight(float gain)\n\nNo algorithmic or behavioral changes.\n",
       "createdAt": "2026-12-08T00:44:07Z",
-      "updatedAt": "2026-12-10T01:12:31Z",
+      "updatedAt": "2026-12-21T00:13:10Z",
       "baseRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "baseRefName": "main",
       "baseRefOid": "43c3250d7b6b031a6be40b4e67b860ddf08d0d16",
       "headRepository": "ietf-wg-ccwg/draft-ietf-ccwg-bbr",
       "headRefName": "add-param-types",
       "headRefOid": "95b9bab758585a1bddb086fdd4951a53f4f03b43",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "closedAt": "2026-12-21T00:13:05Z",
+      "mergedAt": "2026-12-21T00:13:05Z",
+      "mergedBy": "ianswett",
+      "mergeCommit": {
+        "oid": "3e314260143921d1f1a20b78494df414dce36073"
+      },
       "comments": [],
       "reviews": [
         {
@@ -11566,6 +11721,19 @@
           "body": "",
           "createdAt": "2026-12-10T01:12:31Z",
           "updatedAt": "2026-12-10T01:12:31Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOL3MllM8AAAABf3VWBg",
+          "commit": {
+            "abbreviatedOid": "95b9bab"
+          },
+          "author": "ianswett",
+          "authorAssociation": "CONTRIBUTOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-21T00:12:54Z",
+          "updatedAt": "2026-12-21T00:12:54Z",
           "comments": []
         }
       ]
